@@ -47,20 +47,48 @@ class Store {
         Sqflite.firstIntValue(await _db.rawQuery('SELECT COUNT(*) FROM outbox')) ?? 0;
   }
 
-  // ---------- reads ----------
-  static Future<List<Map<String, dynamic>>> all(String entity) async {
-    final rows =
-        await _db.query('cache', columns: ['json'], where: 'entity = ?', whereArgs: [entity]);
-    return rows
-        .map((r) => Map<String, dynamic>.from(jsonDecode(r['json'] as String) as Map))
-        .toList();
+  // ---------- reads (served from memory after the first read: no JSON decoding per screen) ----------
+  static final Map<String, Map<String, Map<String, dynamic>>> _mem = {};
+  static final Map<String, int> _gen = {};
+
+  static Future<Map<String, Map<String, dynamic>>> _rows(String entity) async {
+    while (true) {
+      final cached = _mem[entity];
+      if (cached != null) return cached;
+      final g = _gen[entity] ?? 0;
+      final rows = await _db
+          .query('cache', columns: ['id', 'json'], where: 'entity = ?', whereArgs: [entity]);
+      if ((_gen[entity] ?? 0) != g) continue; // a write happened while reading: read again
+      final m = <String, Map<String, dynamic>>{
+        for (final r in rows)
+          r['id'] as String: Map<String, dynamic>.from(jsonDecode(r['json'] as String) as Map)
+      };
+      _mem[entity] = m;
+      return m;
+    }
   }
 
+  /// Keeps the memory copy in step with what was just written to the database.
+  static void _touch(String entity, Iterable<Map<String, dynamic>> changed, {Iterable<String>? removed}) {
+    _gen[entity] = (_gen[entity] ?? 0) + 1;
+    final m = _mem[entity];
+    if (m == null) return;
+    for (final r in changed) {
+      m[r['id'].toString()] = Map<String, dynamic>.from(r);
+    }
+    if (removed != null) {
+      for (final id in removed) {
+        m.remove(id);
+      }
+    }
+  }
+
+  static Future<List<Map<String, dynamic>>> all(String entity) async =>
+      (await _rows(entity)).values.toList();
+
   static Future<Map<String, dynamic>?> byId(String entity, String id) async {
-    final rows = await _db.query('cache',
-        columns: ['json'], where: 'entity = ? AND id = ?', whereArgs: [entity, id]);
-    if (rows.isEmpty) return null;
-    return Map<String, dynamic>.from(jsonDecode(rows.first['json'] as String) as Map);
+    final r = (await _rows(entity))[id];
+    return r == null ? null : Map<String, dynamic>.from(r);
   }
 
   // ---------- writes ----------
@@ -106,6 +134,7 @@ class Store {
             {'entity': entity, 'rid': id, 'payload': jsonEncode(row), 'op': op});
       }
     });
+    if (cache) _touch(entity, [row]);
     await _refreshPending();
     version.value++;
     onLocalWrite?.call();
@@ -132,6 +161,7 @@ class Store {
       }
       await batch.commit(noResult: true);
     });
+    _touch(entity, rows);
     await _refreshPending();
     version.value++;
     onLocalWrite?.call();
@@ -140,6 +170,7 @@ class Store {
   /// Store rows received from the server. Rows with unsent local edits are left alone.
   static Future<void> merge(String entity, List<Map<String, dynamic>> rows) async {
     if (rows.isEmpty) return;
+    final applied = <Map<String, dynamic>>[];
     await _db.transaction((txn) async {
       for (final r in rows) {
         final id = r['id'].toString();
@@ -151,8 +182,11 @@ class Store {
           {'entity': entity, 'id': id, 'json': jsonEncode(r), 'dirty': 0},
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
+        applied.add(r);
       }
     });
+    if (applied.isEmpty) return; // nothing changed: do not make every screen reload
+    _touch(entity, applied);
     version.value++;
   }
 
@@ -171,7 +205,11 @@ class Store {
         }
       }
     });
-    if (removed > 0) version.value++;
+    if (removed > 0) {
+      _touch(entity, const [],
+          removed: [for (final r in rows) if (!visibleIds.contains(r['id'] as String) && r['dirty'] != 1) r['id'] as String]);
+      version.value++;
+    }
     return removed;
   }
 
@@ -230,6 +268,10 @@ class Store {
     await _db.delete('cache');
     await _db.delete('outbox');
     await _db.delete('meta');
+    _mem.clear();
+    for (final k in _gen.keys.toList()) {
+      _gen[k] = (_gen[k] ?? 0) + 1;
+    }
     await _refreshPending();
     version.value++;
   }

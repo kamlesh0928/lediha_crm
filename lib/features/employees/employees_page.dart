@@ -7,6 +7,7 @@ import '../../data/queries.dart';
 import '../../data/store.dart';
 import '../../data/sync_service.dart';
 import '../location/team_map_page.dart';
+import 'employee_detail_page.dart';
 
 /// Admin only: Technician team members, accounts, and workload.
 class EmployeesPage extends StatelessWidget {
@@ -64,7 +65,13 @@ class EmployeesPage extends StatelessWidget {
 
               return Card(
                 margin: const EdgeInsets.symmetric(vertical: 5),
-                child: Padding(
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => EmployeeDetailPage(personId: p['id'].toString())),
+                  ),
+                  child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   child: Column(
                     children: [
@@ -90,6 +97,8 @@ class EmployeesPage extends StatelessWidget {
                                     Expanded(
                                       child: Text(
                                         '${p['full_name']} ${p['employee_code'] != null ? '(${p['employee_code']})' : ''}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                                       ),
                                     ),
@@ -110,10 +119,13 @@ class EmployeesPage extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 10),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        runSpacing: 4,
                         children: [
                           Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -141,13 +153,14 @@ class EmployeesPage extends StatelessWidget {
                             ],
                           ),
                           Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton(
                                 icon: const Icon(Icons.map, size: 20, color: AppColors.brandTeal),
                                 tooltip: 'Track Technician on Map',
                                 onPressed: () => Navigator.push(
                                   context,
-                                  MaterialPageRoute(builder: (_) => TeamMapPage(selectedUserId: p['id'].toString())),
+                                  MaterialPageRoute(builder: (_) => TeamMapPage(focusUserId: p['id'].toString())),
                                 ),
                               ),
                               Switch(
@@ -176,6 +189,7 @@ class EmployeesPage extends StatelessWidget {
                         ],
                       ),
                     ],
+                  ),
                   ),
                 ),
               );

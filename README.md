@@ -42,6 +42,13 @@ Offline-first mobile CRM for a TV repair business. One app for **Android and iPh
 | **Audit trail** | Every change to leads, tasks, attendance, finance and profiles is logged. |
 | **Works offline** | Everything is saved on the phone first and uploaded automatically when the network returns. |
 
+## What is new in this version
+
+- **Attendance is admin-only.** The admin marks present / absent / leave, check-out and corrections; employees see their own record read-only. Enforced in the database.
+- **Location follows duty.** An employee's phone shares location only while the admin has them on duty. The admin map shows who is live, why someone has no signal, **Locate now**, and routes by day.
+- **History** of every change to leads, tasks and attendance; **filters** and export on leads and reports; **employee profile** pages; **password change** and **forgot password**; **Social Media Leads** status with retry.
+- **Faster**: in-memory data cache, lazy tabs, parallel sync. **Cleaner UI**: overflow-proof cards, new full-logo icons and splash.
+
 ## Technology
 
 | Layer | Choice | Why |

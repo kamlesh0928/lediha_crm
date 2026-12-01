@@ -4,6 +4,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app_auth.dart';
+import '../features/location/location_service.dart';
 import 'csv_export.dart';
 import 'store.dart';
 
@@ -17,7 +18,7 @@ class SyncService {
   /// location_pings is upload-only on purpose: it is large and the admin map reads it online.
   static const entities = [
     'profiles', 'leads', 'followups', 'tasks', 'attendance',
-    'messages', 'finance_entries', 'notifications',
+    'messages', 'finance_entries', 'notifications', 'activity', 'app_settings',
   ];
 
   /// Columns the database fills in itself - never sent back.
@@ -33,6 +34,8 @@ class SyncService {
   bool _busy = false;
   Timer? _debounce;
   RealtimeChannel? _channel;
+  RealtimeChannel? _locateChannel;
+  DateTime? _lastPresence;
 
   void start() {
     Store.onLocalWrite = syncSoon;
@@ -62,6 +65,23 @@ class SyncService {
         );
       }
       _channel = ch.subscribe();
+
+      // Admin pressed "Locate now" for this person: send a position straight away.
+      final uid = AppAuth.instance.uid;
+      _locateChannel?.unsubscribe();
+      if (uid != null && !AppAuth.instance.isAdmin) {
+        _locateChannel = _sb
+            .channel('lediha-locate')
+            .onPostgresChanges(
+              event: PostgresChangeEvent.insert,
+              schema: 'public',
+              table: 'location_requests',
+              filter: PostgresChangeFilter(
+                  type: PostgresChangeFilterType.eq, column: 'user_id', value: uid),
+              callback: (_) => LocationService.respondToRequest(),
+            )
+            .subscribe();
+      }
     } catch (_) {}
   }
 
@@ -73,6 +93,8 @@ class SyncService {
       await _push();
       await _pull();
       await _reconcile();
+      unawaited(LocationService.syncWithDuty());
+      unawaited(_touchPresence());
       lastSync.value = DateTime.now();
       status.value = 'Up to date';
       await AppAuth.instance.checkStillActive();
@@ -134,8 +156,13 @@ class SyncService {
     }
   }
 
+  /// All tables are downloaded at the same time (much faster than one after the other).
   Future<void> _pull() async {
-    for (final e in entities) {
+    await Future.wait(entities.map(_pullOne));
+  }
+
+  Future<void> _pullOne(String e) async {
+    try {
       var cursor = await Store.getMeta('cursor_$e');
       String? lastSeen;
       while (true) {
@@ -159,7 +186,22 @@ class SyncService {
         final back = DateTime.parse(lastSeen).subtract(const Duration(seconds: 5));
         await Store.setMeta('cursor_$e', back.toUtc().toIso8601String());
       }
+    } on PostgrestException catch (err) {
+      // A table from a newer database migration that has not been run yet: skip it, keep the rest working.
+      final missing = err.code == '42P01' || err.code == 'PGRST205' || err.message.contains('does not exist');
+      if (!missing) rethrow;
+      debugPrint('Skipping $e: ${err.message}');
     }
+  }
+
+  /// Tells the office this phone is alive (shown on the admin location screen). At most every 2 minutes.
+  Future<void> _touchPresence() async {
+    final now = DateTime.now();
+    if (_lastPresence != null && now.difference(_lastPresence!) < const Duration(minutes: 2)) return;
+    _lastPresence = now;
+    try {
+      await _sb.rpc('touch_presence');
+    } catch (_) {/* migration not run yet, or offline */}
   }
 
   /// Employees: drop local copies of records they can no longer see (reassigned leads, tasks...).

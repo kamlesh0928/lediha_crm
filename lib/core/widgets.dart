@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/store.dart';
 import 'theme.dart';
@@ -16,27 +17,59 @@ class Live<T> extends StatefulWidget {
 class _LiveState<T> extends State<Live<T>> {
   T? _data;
   bool _has = false;
+  bool _dirty = false;
+  bool _visible = true;
+  Timer? _debounce;
 
   @override
   void initState() {
     super.initState();
-    Store.version.addListener(_reload);
+    Store.version.addListener(_onChange);
     _reload();
   }
 
   @override
   void dispose() {
-    Store.version.removeListener(_reload);
+    _debounce?.cancel();
+    Store.version.removeListener(_onChange);
     super.dispose();
+  }
+
+  // Tabs that are not on screen are switched off by the IndexedStack: they skip work and catch up
+  // when they become visible again. This is what keeps the app fast with many screens open.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final nowVisible = TickerMode.of(context);
+    final becameVisible = nowVisible && !_visible;
+    _visible = nowVisible;
+    if (becameVisible && _dirty) _reload();
   }
 
   @override
   void didUpdateWidget(covariant Live<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _reload();
+    _schedule();
+  }
+
+  void _onChange() {
+    _dirty = true;
+    _schedule();
+  }
+
+  void _schedule() {
+    if (!_visible) {
+      _dirty = true;
+      return;
+    }
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 120), () {
+      if (mounted && _visible) _reload();
+    });
   }
 
   Future<void> _reload() async {
+    _dirty = false;
     final d = await widget.load();
     if (!mounted) return;
     setState(() {
@@ -89,13 +122,17 @@ class Pill extends StatelessWidget {
               Icon(icon, size: 11, color: color),
               const SizedBox(width: 4),
             ],
-            Text(
-              text,
-              style: TextStyle(
-                fontSize: 11,
-                color: color,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.2,
+            Flexible(
+              child: Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: color,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.2,
+                ),
               ),
             ),
           ],
@@ -252,50 +289,50 @@ class Kpi extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       elevation: 1.5,
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
         child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border(left: BorderSide(color: c, width: 4)),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(border: Border(left: BorderSide(color: c, width: 4))),
+          padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    value,
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
-                      color: c,
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        value,
+                        maxLines: 1,
+                        style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: c),
+                      ),
                     ),
                   ),
-                  if (icon != null)
+                  if (icon != null) ...[
+                    const SizedBox(width: 6),
                     Container(
                       padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: c.withAlpha(20),
-                        shape: BoxShape.circle,
-                      ),
+                      decoration: BoxDecoration(color: c.withAlpha(20), shape: BoxShape.circle),
                       child: Icon(icon, size: 16, color: c),
                     ),
+                  ],
                 ],
               ),
+              const SizedBox(height: 4),
               Text(
                 title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 12,
+                  height: 1.15,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textSecondary,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
@@ -314,31 +351,30 @@ class SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              children: [
-                Container(
-                  width: 3.5,
-                  height: 16,
-                  decoration: BoxDecoration(
-                    color: AppColors.brandRed,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  text,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                    letterSpacing: 0.1,
-                  ),
-                ),
-              ],
+            Container(
+              width: 3.5,
+              height: 16,
+              decoration: BoxDecoration(
+                color: AppColors.brandRed,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
-            ?trailing,
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                text,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                  letterSpacing: 0.1,
+                ),
+              ),
+            ),
+            if (trailing != null) trailing!,
           ],
         ),
       );

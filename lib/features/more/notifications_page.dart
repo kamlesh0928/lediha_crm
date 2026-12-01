@@ -26,17 +26,48 @@ class NotificationsPage extends StatelessWidget {
           ),
         ],
       ),
-      body: Live<List<Rec>>(
-        load: Q.notifications,
-        builder: (context, list) {
-          if (list.isEmpty) {
+      body: Live<Map<String, dynamic>>(
+        load: () async => {'n': await Q.notifications(), 't': await Q.tasks()},
+        builder: (context, d) {
+          final list = d['n'] as List<Rec>;
+          // Tasks that are overdue or due within the hour are shown first (worked out on the phone).
+          final alerts = (d['t'] as List<Rec>).where((t) => isOverdue(t) || isDueSoon(t)).toList()
+            ..sort((a, b) => (a['due_at'] ?? '').toString().compareTo((b['due_at'] ?? '').toString()));
+          if (list.isEmpty && alerts.isEmpty) {
             return const EmptyState('No notifications yet.', icon: Icons.notifications_none);
           }
           return ListView.builder(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            itemCount: list.length,
+            itemCount: alerts.length + list.length,
             itemBuilder: (_, i) {
-              final n = list[i];
+              if (i < alerts.length) {
+                final t = alerts[i];
+                final late = isOverdue(t);
+                final color = late ? AppColors.brandRedDark : AppColors.statusContacted;
+                return Card(
+                  color: color.withAlpha(14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(color: color.withAlpha(90)),
+                  ),
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: color.withAlpha(24),
+                      child: Icon(late ? Icons.alarm_off : Icons.alarm, color: color, size: 20),
+                    ),
+                    title: Text(
+                      late ? 'Overdue: ${str(t['title']) ?? ''}' : 'Due soon: ${str(t['title']) ?? ''}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                    ),
+                    subtitle: Text('Due ${fmtDateTime(t['due_at'])}', style: const TextStyle(fontSize: 12)),
+                    onTap: () =>
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => const TasksPage())),
+                  ),
+                );
+              }
+              final n = list[i - alerts.length];
               final unread = n['read_at'] == null;
               return Card(
                 color: unread ? AppColors.brandRed.withAlpha(10) : Colors.white,

@@ -7,25 +7,26 @@ import '../../core/widgets.dart';
 import '../../data/app_auth.dart';
 import '../../data/queries.dart';
 import '../../data/store.dart';
+import '../../data/delete_actions.dart';
 import '../leads/lead_detail_page.dart';
 
 IconData kindIcon(String? k) => switch (k) {
-      'hot_lead' => Icons.local_fire_department,
-      'pickup' => Icons.local_shipping,
-      'work_pending' => Icons.build_circle,
-      'work_done' => Icons.check_circle,
-      'delivery' => Icons.home_repair_service,
-      _ => Icons.phone_in_talk,
-    };
+  'hot_lead' => Icons.local_fire_department,
+  'pickup' => Icons.local_shipping,
+  'work_pending' => Icons.build_circle,
+  'work_done' => Icons.check_circle,
+  'delivery' => Icons.home_repair_service,
+  _ => Icons.phone_in_talk,
+};
 
 Color kindColor(String? k) => switch (k) {
-      'hot_lead' => AppColors.brandRed,
-      'pickup' => AppColors.statusContacted,
-      'work_pending' => AppColors.brandTeal,
-      'work_done' => Colors.green.shade700,
-      'delivery' => Colors.indigo,
-      _ => Colors.blueGrey,
-    };
+  'hot_lead' => AppColors.brandRed,
+  'pickup' => AppColors.statusContacted,
+  'work_pending' => AppColors.brandTeal,
+  'work_done' => Colors.green.shade700,
+  'delivery' => Colors.indigo,
+  _ => Colors.blueGrey,
+};
 
 Future<void> callNumber(String? phone) async {
   if (phone == null || phone.isEmpty) return;
@@ -35,11 +36,18 @@ Future<void> callNumber(String? phone) async {
 Future<void> whatsappNumber(String? phone) async {
   final n = waNumber(phone);
   if (n.isEmpty) return;
-  await launchUrl(Uri.parse('https://wa.me/$n'), mode: LaunchMode.externalApplication);
+  await launchUrl(
+    Uri.parse('https://wa.me/$n'),
+    mode: LaunchMode.externalApplication,
+  );
 }
 
 /// Schedule a follow-up (delivery, pickup, work pending ...) for a TV repair lead.
-Future<void> showFollowupDialog(BuildContext context, Rec lead, {String kind = 'general'}) async {
+Future<void> showFollowupDialog(
+  BuildContext context,
+  Rec lead, {
+  String kind = 'general',
+}) async {
   var k = kind;
   DateTime when = DateTime.now().add(const Duration(hours: 1));
   final note = TextEditingController();
@@ -57,7 +65,10 @@ Future<void> showFollowupDialog(BuildContext context, Rec lead, {String kind = '
                 value: k,
                 items: [
                   for (final x in followupKinds)
-                    DropdownMenuItem(value: x, child: Text(followupKindLabels[x]!))
+                    DropdownMenuItem(
+                      value: x,
+                      child: Text(followupKindLabels[x]!),
+                    ),
                 ],
                 onChanged: (v) => setS(() => k = v ?? k),
               ),
@@ -74,7 +85,9 @@ Future<void> showFollowupDialog(BuildContext context, Rec lead, {String kind = '
               TextField(
                 controller: note,
                 maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Service Note (pickup time, parts needed...)'),
+                decoration: const InputDecoration(
+                  labelText: 'Service Note (pickup time, parts needed...)',
+                ),
               ),
             ],
           ),
@@ -82,7 +95,10 @@ Future<void> showFollowupDialog(BuildContext context, Rec lead, {String kind = '
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dc, false),
-            child: const Text('Cancel', style: TextStyle(color: AppColors.textSecondary)),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppColors.brandRed),
@@ -139,15 +155,16 @@ class FollowupsPage extends StatelessWidget {
               indicatorWeight: 3,
               labelColor: AppColors.brandRed,
               unselectedLabelColor: AppColors.textSecondary,
-              labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              labelStyle: const TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
               tabs: [for (final t in _tabs) Tab(text: t[1])],
             ),
           ),
           Expanded(
             child: TabBarView(
-              children: [
-                for (final t in _tabs) FollowupList(kind: t[0]),
-              ],
+              children: [for (final t in _tabs) FollowupList(kind: t[0])],
             ),
           ),
         ],
@@ -162,10 +179,10 @@ class FollowupList extends StatelessWidget {
   final int? limit;
 
   Future<Map<String, dynamic>> _load() async => {
-        'fus': await Q.followups(),
-        'leads': await Q.leadsById(),
-        'names': await Q.names(),
-      };
+    'fus': await Q.followups(),
+    'leads': await Q.leadsById(),
+    'names': await Q.names(),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -179,14 +196,18 @@ class FollowupList extends StatelessWidget {
         // Hot leads tab: every open lead marked hot.
         if (kind == 'hot_lead') {
           final hot = leads.values
-              .where((l) =>
-                  l['is_deleted'] != true &&
-                  l['priority'] == 'hot' &&
-                  l['status'] != 'converted' &&
-                  l['status'] != 'lost' &&
-                  (AppAuth.instance.isAdmin || l['assigned_to'] == AppAuth.instance.uid))
+              .where(
+                (l) =>
+                    l['is_deleted'] != true &&
+                    l['priority'] == 'hot' &&
+                    l['status'] != 'converted' &&
+                    l['status'] != 'lost' &&
+                    (AppAuth.instance.isAdmin ||
+                        l['assigned_to'] == AppAuth.instance.uid),
+              )
               .toList();
-          if (hot.isEmpty) return const EmptyState('No hot TV repair leads right now.');
+          if (hot.isEmpty)
+            return const EmptyState('No hot TV repair leads right now.');
           return ListView.builder(
             padding: const EdgeInsets.only(bottom: 24, top: 6),
             itemCount: hot.length,
@@ -197,18 +218,27 @@ class FollowupList extends StatelessWidget {
                 child: ListTile(
                   leading: const CircleAvatar(
                     backgroundColor: Color(0xFFFFEBEE),
-                    child: Icon(Icons.local_fire_department, color: AppColors.brandRed),
+                    child: Icon(
+                      Icons.local_fire_department,
+                      color: AppColors.brandRed,
+                    ),
                   ),
                   title: Row(
                     children: [
                       Expanded(
                         child: Text(
                           str(l['customer_name']) ?? '-',
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
                         ),
                       ),
                       if (l['tv_brand'] != null)
-                        TvBadge(brand: str(l['tv_brand']), model: str(l['tv_model'])),
+                        TvBadge(
+                          brand: str(l['tv_brand']),
+                          model: str(l['tv_model']),
+                        ),
                     ],
                   ),
                   subtitle: Text(
@@ -216,23 +246,32 @@ class FollowupList extends StatelessWidget {
                     style: const TextStyle(fontSize: 12),
                   ),
                   isThreeLine: true,
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.call, color: AppColors.brandTeal, size: 20),
-                        onPressed: () => callNumber(str(l['phone'])),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.chat, color: Colors.green, size: 20),
-                        onPressed: () => whatsappNumber(str(l['phone'])),
-                      ),
+                  trailing: PopupMenuButton<String>(
+                    tooltip: 'Actions',
+                    onSelected: (v) {
+                      if (v == 'call') callNumber(str(l['phone']));
+                      if (v == 'wa') whatsappNumber(str(l['phone']));
+                      if (v == 'open') {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                LeadDetailPage(leadId: l['id'].toString()),
+                          ),
+                        );
+                      }
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'call', child: Text('Call')),
+                      PopupMenuItem(value: 'wa', child: Text('WhatsApp')),
+                      PopupMenuItem(value: 'open', child: Text('Open lead')),
                     ],
                   ),
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => LeadDetailPage(leadId: l['id'].toString()),
+                      builder: (_) =>
+                          LeadDetailPage(leadId: l['id'].toString()),
                     ),
                   ),
                 ),
@@ -244,15 +283,24 @@ class FollowupList extends StatelessWidget {
         final end = endOfToday();
         var open = fus.where((f) => f['status'] != 'done').toList();
         if (kind == 'today') {
-          open = open.where((f) => parseDt(f['scheduled_at'])!.isBefore(end)).toList();
+          open = open
+              .where((f) => parseDt(f['scheduled_at'])!.isBefore(end))
+              .toList();
         } else {
           open = open.where((f) => f['kind'] == kind).toList();
         }
-        if (limit != null && open.length > limit!) open = open.sublist(0, limit!);
+        if (limit != null && open.length > limit!)
+          open = open.sublist(0, limit!);
         final done = kind == 'today' || limit != null
             ? <Rec>[]
-            : (fus.where((f) => f['status'] == 'done' && f['kind'] == kind).toList()
-              ..sort((a, b) => (b['completed_at'] ?? '').toString().compareTo((a['completed_at'] ?? '').toString())));
+            : (fus
+                  .where((f) => f['status'] == 'done' && f['kind'] == kind)
+                  .toList()
+                ..sort(
+                  (a, b) => (b['completed_at'] ?? '').toString().compareTo(
+                    (a['completed_at'] ?? '').toString(),
+                  ),
+                ));
 
         if (open.isEmpty && done.isEmpty) {
           return EmptyState(
@@ -274,7 +322,11 @@ class FollowupList extends StatelessWidget {
               ExpansionTile(
                 title: Text(
                   'Completed (${done.length})',
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.green),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.green,
+                  ),
                 ),
                 children: [
                   for (final f in done.take(20))
@@ -289,7 +341,12 @@ class FollowupList extends StatelessWidget {
 }
 
 class FollowupTile extends StatelessWidget {
-  const FollowupTile({super.key, required this.f, required this.lead, required this.names});
+  const FollowupTile({
+    super.key,
+    required this.f,
+    required this.lead,
+    required this.names,
+  });
   final Rec f;
   final Rec? lead;
   final Map<String, String> names;
@@ -316,11 +373,17 @@ class FollowupTile extends StatelessWidget {
             Expanded(
               child: Text(
                 str(lead?['customer_name']) ?? 'Customer',
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                ),
               ),
             ),
             if (lead?['tv_brand'] != null)
-              TvBadge(brand: str(lead!['tv_brand']), model: str(lead!['tv_model'])),
+              TvBadge(
+                brand: str(lead!['tv_brand']),
+                model: str(lead!['tv_model']),
+              ),
           ],
         ),
         subtitle: Text.rich(
@@ -331,7 +394,9 @@ class FollowupTile extends StatelessWidget {
                 style: TextStyle(fontWeight: FontWeight.w600, color: color),
               ),
               TextSpan(
-                text: done ? 'Completed ${fmtDateTime(f['completed_at'])}' : fmtDateTime(when),
+                text: done
+                    ? 'Completed ${fmtDateTime(f['completed_at'])}'
+                    : fmtDateTime(when),
                 style: TextStyle(
                   color: overdue ? Colors.red : null,
                   fontWeight: overdue ? FontWeight.w700 : null,
@@ -344,27 +409,21 @@ class FollowupTile extends StatelessWidget {
           style: const TextStyle(fontSize: 12),
         ),
         isThreeLine: note.isNotEmpty,
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (phone != null && phone.isNotEmpty) ...[
-              IconButton(
-                icon: const Icon(Icons.call, color: AppColors.brandTeal, size: 18),
-                onPressed: () => callNumber(phone),
-              ),
-              IconButton(
-                icon: const Icon(Icons.chat, color: Colors.green, size: 18),
-                onPressed: () => whatsappNumber(phone),
-              ),
-            ],
-            PopupMenuButton<String>(
-              onSelected: (v) => _action(context, v),
-              itemBuilder: (_) => [
-                if (!done) const PopupMenuItem(value: 'done', child: Text('Mark completed')),
-                if (!done) const PopupMenuItem(value: 'resched', child: Text('Reschedule')),
-                const PopupMenuItem(value: 'open', child: Text('Open TV Lead')),
-              ],
-            ),
+        trailing: PopupMenuButton<String>(
+          tooltip: 'Actions',
+          onSelected: (v) => _action(context, v),
+          itemBuilder: (_) => [
+            if (phone != null && phone.isNotEmpty)
+              const PopupMenuItem(value: 'call', child: Text('Call')),
+            if (phone != null && phone.isNotEmpty)
+              const PopupMenuItem(value: 'wa', child: Text('WhatsApp')),
+            if (!done)
+              const PopupMenuItem(value: 'done', child: Text('Mark completed')),
+            if (!done)
+              const PopupMenuItem(value: 'resched', child: Text('Reschedule')),
+            const PopupMenuItem(value: 'open', child: Text('Open TV Lead')),
+            if (AppAuth.instance.isAdmin)
+              const PopupMenuItem(value: 'delete', child: Text('Delete')),
           ],
         ),
         onTap: lead == null ? null : () => _action(context, 'open'),
@@ -402,10 +461,18 @@ class FollowupTile extends StatelessWidget {
           'outcome': outcome.isEmpty ? null : outcome,
           'completed_at': nowIso(),
         });
+      case 'delete':
+        await Deletes.followup(context, f);
       case 'resched':
-        final d = await pickDateTime(context, initial: parseDt(f['scheduled_at']));
+        final d = await pickDateTime(
+          context,
+          initial: parseDt(f['scheduled_at']),
+        );
         if (d == null) return;
-        await Store.put('followups', {...f, 'scheduled_at': d.toUtc().toIso8601String()});
+        await Store.put('followups', {
+          ...f,
+          'scheduled_at': d.toUtc().toIso8601String(),
+        });
     }
   }
 }

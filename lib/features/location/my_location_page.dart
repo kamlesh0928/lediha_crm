@@ -82,17 +82,15 @@ class _MyLocationPageState extends State<MyLocationPage> {
     if (mounted) setState(() => _refreshingLocation = false);
   }
 
-  Future<void> _toggleTrackingSwitch(bool enable) async {
-    if (enable) {
-      final res = await Permissions.ask(context, AppPermission.location);
-      if (res != AskResult.granted) return;
-      await LocationService.start();
-      _pingNow();
-    } else {
-      await LocationService.stop();
-      if (mounted) toast(context, 'Location tracking paused.');
+  /// On duty but location is not running (permission or GPS missing): explain, ask, start.
+  Future<void> _enableForDuty() async {
+    final res = await Permissions.ask(context, AppPermission.location);
+    if (!mounted || res != AskResult.granted) return;
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      await Geolocator.openLocationSettings();
     }
-    setState(() {});
+    await LocationService.syncWithDuty();
+    await _pingNow();
   }
 
   @override
@@ -152,12 +150,16 @@ class _MyLocationPageState extends State<MyLocationPage> {
                               children: [
                                 Row(
                                   children: [
-                                    Text(
-                                      tracking ? 'GPS Tracking Active' : 'GPS Tracking Paused',
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
-                                        color: tracking ? AppColors.brandTealDark : AppColors.textPrimary,
+                                    Flexible(
+                                      child: Text(
+                                        tracking ? 'Location is ON' : 'Location is OFF',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          color: tracking ? AppColors.brandTealDark : AppColors.textPrimary,
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 6),
@@ -173,19 +175,29 @@ class _MyLocationPageState extends State<MyLocationPage> {
                                   ],
                                 ),
                                 const SizedBox(height: 2),
-                                Text(
-                                  tracking
-                                      ? 'Records field visits & route during shift'
-                                      : 'Tap switch to turn on tracking',
-                                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                ValueListenableBuilder<bool>(
+                                  valueListenable: LocationService.onDuty,
+                                  builder: (context, duty, _) => Text(
+                                    tracking
+                                        ? 'You are on duty. Your position is shared with the office.'
+                                        : duty
+                                            ? 'You are on duty, but location is not working. Tap Turn on.'
+                                            : 'Location is recorded only while you are on duty. It starts by itself when your manager marks you present.',
+                                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                  ),
                                 ),
                               ],
                             ),
                           ),
-                          Switch(
-                            value: tracking,
-                            activeThumbColor: AppColors.brandTeal,
-                            onChanged: _toggleTrackingSwitch,
+                          ValueListenableBuilder<bool>(
+                            valueListenable: LocationService.onDuty,
+                            builder: (context, duty, _) => (duty && !tracking)
+                                ? FilledButton(
+                                    onPressed: _enableForDuty,
+                                    child: const Text('Turn on'),
+                                  )
+                                : Icon(tracking ? Icons.lock_outline : Icons.lock_clock,
+                                    color: AppColors.textMuted, size: 22),
                           ),
                         ],
                       );

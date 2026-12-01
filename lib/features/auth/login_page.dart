@@ -39,6 +39,39 @@ class _LoginPageState extends State<LoginPage> {
     if (mounted) setState(() => _busy = false);
   }
 
+  /// Sends a "please reset my password" request to the admins. Works without signing in.
+  Future<void> _forgotPassword() async {
+    final ctl = TextEditingController(text: _email.text.trim());
+    final send = await showDialog<bool>(
+      context: context,
+      builder: (dc) => AlertDialog(
+        title: const Text('Forgot password'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Enter your login email. Your manager is notified and will set a new password for you.'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: ctl,
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(labelText: 'Email'),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dc, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dc, true), child: const Text('Send request')),
+        ],
+      ),
+    );
+    if (send != true || ctl.text.trim().isEmpty) return;
+    String msg;
+    try {
+      await Supabase.instance.client.rpc('request_password_reset', params: {'p_email': ctl.text.trim()});
+      msg = 'Request sent. Your manager will contact you with a new password.';
+    } catch (_) {
+      msg = 'Could not send the request. Check your internet connection.';
+    }
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -244,10 +277,14 @@ class _LoginPageState extends State<LoginPage> {
                   ),
 
                   const SizedBox(height: 20),
+                  TextButton(
+                    onPressed: _forgotPassword,
+                    child: const Text('Forgot password?'),
+                  ),
                   const Text(
-                    'Forgot password? Contact your LEDiHA administrator.',
+                    'Your manager gets a request and sets a new password for you.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                    style: TextStyle(color: AppColors.textSecondary, fontSize: 11),
                   ),
                   const SizedBox(height: 6),
                   const Text(

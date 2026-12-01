@@ -13,6 +13,15 @@ class LedihaApp extends StatelessWidget {
       title: 'LEDiHA - Your TV Repair Partner',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
+      // Cap the phone's font-size setting so big text cannot push layouts out of their boxes.
+      builder: (context, child) {
+        final mq = MediaQuery.of(context);
+        return MediaQuery(
+          data: mq.copyWith(
+              textScaler: mq.textScaler.clamp(minScaleFactor: 1.0, maxScaleFactor: 1.15)),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: ListenableBuilder(
         listenable: AppAuth.instance,
         builder: (_, _) =>

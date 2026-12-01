@@ -1,487 +1,661 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart' show Position;
 import 'package:flutter_map/flutter_map.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme.dart';
 import '../../core/util.dart';
 import '../../core/widgets.dart';
+import '../../data/app_auth.dart';
 import '../../data/queries.dart';
 import '../../data/store.dart';
-import '../followups/followups_page.dart';
+import '../followups/followups_page.dart' show callNumber;
+import 'location_service.dart';
+import 'map_links.dart';
 
-/// Admin: Live team location tracking, individual route playback, and staff whereabouts.
+/// Admin: where is everyone? Who is on duty, who has no signal and why, and the route someone took.
+/// Needs internet; shows the last known picture when offline. Refreshes every 30 seconds.
 class TeamMapPage extends StatefulWidget {
-  const TeamMapPage({super.key, this.selectedUserId, this.initialDate});
-  final String? selectedUserId;
+  const TeamMapPage({super.key, this.initialDate, this.focusUserId});
+
   final DateTime? initialDate;
+
+  /// Open with this person selected (for example from an employee's page).
+  final String? focusUserId;
 
   @override
   State<TeamMapPage> createState() => _TeamMapPageState();
 }
 
 class _TeamMapPageState extends State<TeamMapPage> {
-  final MapController _map = MapController();
-  List<Rec> _people = [];
-  List<Rec> _allStaff = [];
+  final _map = MapController();
+  Timer? _timer;
+  List<Rec> _team =
+      []; // from team_status(): everyone, with their latest position if any
   List<LatLng> _route = [];
   String? _selected;
-  DateTime _selectedDate = DateTime.now();
+  late DateTime _day = widget.initialDate ?? DateTime.now();
   bool _loading = true;
+  bool _onlyOnDuty = false;
+  bool _loadingRoute = false;
   String? _note;
-  double _totalDistanceKm = 0.0;
 
   @override
   void initState() {
     super.initState();
-    if (widget.selectedUserId != null) _selected = widget.selectedUserId;
-    if (widget.initialDate != null) _selectedDate = widget.initialDate!;
-    _refresh();
+    _refresh(first: true);
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) => _refresh());
   }
 
-  Future<void> _refresh() async {
-    setState(() => _loading = true);
-    _allStaff = await Q.staff();
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refresh({bool first = false}) async {
     try {
-      final res = await Supabase.instance.client.rpc('latest_locations');
-      _people = List<Rec>.from((res as List).map((e) => Map<String, dynamic>.from(e as Map)));
-      await Store.setMeta('last_locations', jsonEncode(_people));
+      final res = await Supabase.instance.client.rpc('team_status');
+      _team = List<Rec>.from(
+        (res as List).map((e) => Map<String, dynamic>.from(e as Map)),
+      );
+      await Store.setMeta('team_status', jsonEncode(_team));
       _note = null;
-    } catch (_) {
-      final cached = await Store.getMeta('last_locations');
-      if (cached != null) {
-        _people = List<Rec>.from((jsonDecode(cached) as List).map((e) => Map<String, dynamic>.from(e as Map)));
-      }
-
-      // If still empty, construct from attendance check-in/check-out pings
-      if (_people.isEmpty) {
-        final attList = await Q.attendance();
-        final todayKey = dateKey(_selectedDate);
-        final todayAtt = attList.where((a) => a['work_date'] == todayKey).toList();
-        final names = await Q.names();
-        _people = [
-          for (final a in todayAtt)
-            if (a['check_in_lat'] != null && a['check_in_lng'] != null)
-              {
-                'user_id': a['user_id'],
-                'full_name': names[a['user_id']] ?? 'Technician',
-                'lat': a['check_out_lat'] ?? a['check_in_lat'],
-                'lng': a['check_out_lng'] ?? a['check_in_lng'],
-                'recorded_at': a['check_out_at'] ?? a['check_in_at'],
-              }
-        ];
-      }
-      _note = 'Offline - showing last saved positions.';
-    }
-
-    if (_selected != null) {
-      final p = _people.where((x) => x['user_id']?.toString() == _selected).firstOrNull;
-      if (p != null) {
-        _showRoute(p);
+    } catch (e) {
+      final missing =
+          e is PostgrestException &&
+          (e.code == 'PGRST202' || e.code == '42883');
+      if (missing) {
+        // Migration 0003 not run yet: fall back to the basic list so the map still works.
+        try {
+          _team = await _basicTeam();
+          _note =
+              'Basic mode. For the full status view, run supabase/migrations/0003_admin_attendance_tracking.sql in Supabase.';
+        } catch (e2) {
+          _note = 'Could not load positions: $e2';
+        }
+      } else {
+        final cached = await Store.getMeta('team_status');
+        if (cached != null) {
+          _team = List<Rec>.from(
+            (jsonDecode(cached) as List).map(
+              (e) => Map<String, dynamic>.from(e as Map),
+            ),
+          );
+          _note = 'Offline - showing the last known positions.';
+        } else {
+          _note = 'Could not load: $e';
+        }
       }
     }
-
-    if (mounted) setState(() => _loading = false);
+    if (!mounted) return;
+    setState(() => _loading = false);
+    if (first) {
+      final id = widget.focusUserId;
+      final p = id == null ? null : _byId(id);
+      if (p != null && _hasPos(p)) {
+        await _focus(p);
+      } else {
+        _fit(_visiblePoints());
+      }
+    }
   }
 
-  Future<void> _showRoute(Rec p) async {
-    setState(() {
-      _selected = p['user_id']?.toString();
-      _route = [];
-      _totalDistanceKm = 0.0;
-    });
+  /// Works with the original database (migration 0001): positions + attendance + profiles.
+  Future<List<Rec>> _basicTeam() async {
+    final res = await Supabase.instance.client.rpc('latest_locations');
+    final pings = {
+      for (final p in (res as List))
+        p['user_id'].toString(): Map<String, dynamic>.from(p as Map),
+    };
+    final now = DateTime.now();
+    final onDuty = {
+      for (final a in await Q.attendance())
+        if (a['check_in_at'] != null &&
+            a['check_out_at'] == null &&
+            now.difference(parseDt(a['check_in_at'])!) <
+                const Duration(hours: 16))
+          a['user_id'].toString(),
+    };
+    return [
+      for (final p in await Q.staff())
+        {
+          'user_id': p['id'],
+          'full_name': p['full_name'],
+          'role': p['role'],
+          'phone': p['phone'],
+          'lat': pings[p['id'].toString()]?['lat'],
+          'lng': pings[p['id'].toString()]?['lng'],
+          'recorded_at': pings[p['id'].toString()]?['recorded_at'],
+          'last_seen_at': null,
+          'on_duty': onDuty.contains(p['id'].toString()),
+        },
+    ];
+  }
 
-    final lat = toNum(p['lat']);
-    final lng = toNum(p['lng']);
-    if (lat != 0 && lng != 0) {
-      _map.move(LatLng(lat, lng), 14.5);
+  Rec? _byId(String id) {
+    for (final p in _team) {
+      if (p['user_id'].toString() == id) return p;
     }
+    return null;
+  }
 
+  bool _hasPos(Rec p) => p['lat'] != null && p['lng'] != null;
+  LatLng _point(Rec p) => LatLng(toNum(p['lat']), toNum(p['lng']));
+  bool _onDuty(Rec p) => p['on_duty'] == true;
+
+  List<Rec> get _shown => [
+    for (final p in _team)
+      if (!_onlyOnDuty || _onDuty(p)) p,
+  ];
+
+  List<LatLng> _visiblePoints() => [
+    for (final p in _shown)
+      if (_hasPos(p)) _point(p),
+  ];
+
+  void _fit(List<LatLng> pts) {
+    if (pts.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      try {
+        if (pts.length == 1) {
+          _map.move(pts.first, 15);
+        } else {
+          _map.fitCamera(
+            CameraFit.coordinates(
+              coordinates: pts,
+              padding: const EdgeInsets.all(48),
+              maxZoom: 16,
+            ),
+          );
+        }
+      } catch (_) {
+        /* map not ready yet */
+      }
+    });
+  }
+
+  String _ago(DateTime? t) {
+    if (t == null) return 'never';
+    final m = DateTime.now().difference(t).inMinutes;
+    if (m < 1) return 'just now';
+    if (m < 60) return '$m min ago';
+    if (m < 1440) return '${m ~/ 60} h ago';
+    return fmtDateTime(t);
+  }
+
+  /// Plain-language status plus the most likely reason when there is no fresh position.
+  ({String label, String? hint, Color color, IconData icon}) _status(Rec p) {
+    final rec = parseDt(p['recorded_at']);
+    final seen = parseDt(p['last_seen_at']);
+    if (!_onDuty(p)) {
+      return (
+        label: 'Off duty${rec != null ? ' - last position ${_ago(rec)}' : ''}',
+        hint: null,
+        color: AppColors.textMuted,
+        icon: Icons.person_pin_circle_outlined,
+      );
+    }
+    if (rec != null && DateTime.now().difference(rec).inMinutes <= 15) {
+      return (
+        label: 'On duty - live (${_ago(rec)})',
+        hint: null,
+        color: AppColors.statusConverted,
+        icon: Icons.my_location,
+      );
+    }
+    String hint;
+    if (seen == null) {
+      hint =
+          'The app has never been opened on their phone. Ask them to sign in.';
+    } else if (DateTime.now().difference(seen).inMinutes > 30) {
+      hint = 'App last used ${_ago(seen)}. Ask them to open the app.';
+    } else {
+      hint =
+          'The app is open but sends no position. Location may be off - tap Locate now or call them.';
+    }
+    return (
+      label: rec == null
+          ? 'On duty - no position yet'
+          : 'On duty - signal lost (${_ago(rec)})',
+      hint: hint,
+      color: AppColors.statusContacted,
+      icon: Icons.location_off_outlined,
+    );
+  }
+
+  Future<void> _focus(Rec p) async {
+    if (!_hasPos(p)) return;
     try {
-      final start = DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day)
-          .toUtc()
-          .toIso8601String();
-      final end = DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day, 23, 59, 59)
-          .toUtc()
-          .toIso8601String();
+      _map.move(_point(p), 15);
+    } catch (_) {}
+    await _loadRoute(p['user_id'].toString());
+  }
 
+  Future<void> _loadRoute(String userId) async {
+    setState(() {
+      _selected = userId;
+      _route = [];
+      _loadingRoute = true;
+    });
+    try {
+      final start = DateTime(_day.year, _day.month, _day.day);
       final rows = await Supabase.instance.client
           .from('location_pings')
           .select('lat,lng,recorded_at')
-          .eq('user_id', p['user_id'])
-          .gte('recorded_at', start)
-          .lte('recorded_at', end)
+          .eq('user_id', userId)
+          .gte('recorded_at', start.toUtc().toIso8601String())
+          .lt(
+            'recorded_at',
+            start.add(const Duration(days: 1)).toUtc().toIso8601String(),
+          )
           .order('recorded_at', ascending: true)
-          .limit(1000);
-
-      final pts = [for (final r in rows) LatLng(toNum(r['lat']), toNum(r['lng']))];
-
-      // Calculate approximate distance
-      double dist = 0.0;
-      for (int i = 0; i < pts.length - 1; i++) {
-        dist += Geolocator.distanceBetween(
-          pts[i].latitude,
-          pts[i].longitude,
-          pts[i + 1].latitude,
-          pts[i + 1].longitude,
-        );
-      }
-
-      setState(() {
-        _route = pts;
-        _totalDistanceKm = dist / 1000.0;
-      });
+          .limit(2000);
+      final pts = [
+        for (final r in rows) LatLng(toNum(r['lat']), toNum(r['lng'])),
+      ];
+      if (!mounted) return;
+      setState(() => _route = pts);
+      if (pts.length > 1) _fit(pts);
     } catch (_) {
-      if (mounted) toast(context, 'Could not load route for ${fmtDate(_selectedDate)} (offline?).');
+      if (mounted) toast(context, 'Could not load the route (offline?).');
+    }
+    if (mounted) setState(() => _loadingRoute = false);
+  }
+
+  double get _routeKm {
+    const d = Distance();
+    var m = 0.0;
+    for (var i = 1; i < _route.length; i++) {
+      m += d.as(LengthUnit.Meter, _route[i - 1], _route[i]);
+    }
+    return m / 1000;
+  }
+
+  Future<void> _pickDay() async {
+    final d = await showDatePicker(
+      context: context,
+      initialDate: _day,
+      firstDate: DateTime.now().subtract(const Duration(days: 120)),
+      lastDate: DateTime.now(),
+    );
+    if (d == null) return;
+    setState(() => _day = d);
+    if (_selected != null) await _loadRoute(_selected!);
+  }
+
+  /// Asks the person's phone to send a position right now (works while they are on duty and the
+  /// app is running - which it is, because tracking keeps it alive).
+  Future<void> _locateNow(Rec p) async {
+    if (!_onDuty(p)) {
+      toast(
+        context,
+        '${p['full_name']} is off duty, so their location is not recorded.',
+      );
+      return;
+    }
+    try {
+      await Supabase.instance.client.from('location_requests').insert({
+        'user_id': p['user_id'],
+        'requested_by': AppAuth.instance.uid,
+      });
+      if (!mounted) return;
+      toast(context, 'Asked ${p['full_name']}\'s phone for a position...');
+      await Future.delayed(const Duration(seconds: 8));
+      await _refresh();
+    } catch (e) {
+      if (mounted) toast(context, 'Could not send the request: $e');
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final center = _people.isNotEmpty
-        ? LatLng(toNum(_people.first['lat']), toNum(_people.first['lng']))
-        : const LatLng(18.6298, 73.7997); // Pimpri-Chinchwad / Pune default
+    final shown = _shown;
+    final withPos = shown.where(_hasPos).toList();
+    final selectedName = _selected == null
+        ? null
+        : str(_byId(_selected!)?['full_name']);
+    final center = withPos.isNotEmpty
+        ? _point(withPos.first)
+        : const LatLng(18.5204, 73.8567);
+    final onDutyCount = _team.where(_onDuty).length;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Team Live Tracking'),
+        title: const Text('Team Location'),
         actions: [
+          // Admin can share their own position to check that the whole chain works.
+          ValueListenableBuilder<bool>(
+            valueListenable: LocationService.isTracking,
+            builder: (context, on, _) => IconButton(
+              tooltip: on
+                  ? 'Stop sharing my location'
+                  : 'Share my location (test)',
+              icon: Icon(on ? Icons.gps_fixed : Icons.gps_not_fixed),
+              onPressed: () async {
+                if (!on && !await LocationService.ensureReady(context)) return;
+                await LocationService.toggleTracking();
+                await Future.delayed(const Duration(seconds: 3));
+                await _refresh();
+              },
+            ),
+          ),
           IconButton(
+            tooltip: 'Show everyone',
+            icon: const Icon(Icons.zoom_out_map),
+            onPressed: () => _fit(_visiblePoints()),
+          ),
+          IconButton(
+            tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh positions',
             onPressed: _refresh,
           ),
         ],
       ),
       body: Column(
         children: [
-          // Top Control Bar: Date picker & Filter
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
-              children: [
-                // Date picker
-                Expanded(
-                  child: InkWell(
-                    onTap: () async {
-                      final d = await showDatePicker(
-                        context: context,
-                        initialDate: _selectedDate,
-                        firstDate: DateTime(2024),
-                        lastDate: DateTime.now(),
-                        builder: (c, child) => Theme(
-                          data: Theme.of(c).copyWith(
-                            colorScheme: const ColorScheme.light(
-                              primary: AppColors.brandRed,
-                              onPrimary: Colors.white,
-                            ),
-                          ),
-                          child: child!,
-                        ),
-                      );
-                      if (d != null) {
-                        setState(() => _selectedDate = d);
-                        _refresh();
-                      }
-                    },
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: AppColors.scaffoldBg,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.divider),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.calendar_today, size: 15, color: AppColors.brandRed),
-                          const SizedBox(width: 8),
-                          Text(
-                            sameDay(_selectedDate, DateTime.now())
-                                ? 'Today (${fmtDate(_selectedDate)})'
-                                : fmtDate(_selectedDate),
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-
-                // Staff Filter
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppColors.scaffoldBg,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.divider),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String?>(
-                      value: _selected,
-                      hint: const Text('All Staff', style: TextStyle(fontSize: 12)),
-                      isDense: true,
-                      items: [
-                        const DropdownMenuItem(value: null, child: Text('All Staff', style: TextStyle(fontSize: 12))),
-                        for (final p in _allStaff)
-                          DropdownMenuItem(
-                            value: p['id'].toString(),
-                            child: Text(
-                              (p['full_name'] ?? 'Staff').toString(),
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                          ),
-                      ],
-                      onChanged: (v) {
-                        setState(() => _selected = v);
-                        if (v != null) {
-                          final match = _people.where((x) => x['user_id']?.toString() == v).firstOrNull;
-                          if (match != null) {
-                            _showRoute(match);
-                          } else {
-                            // Fetch route directly for that staff
-                            _showRoute({'user_id': v, 'lat': 0, 'lng': 0});
-                          }
-                        } else {
-                          setState(() => _route = []);
-                        }
-                      },
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
           if (_note != null)
             Container(
               width: double.infinity,
               color: AppColors.brandYellowLight,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: Row(
-                children: [
-                  const Icon(Icons.info_outline, size: 16, color: AppColors.brandYellowDark),
-                  const SizedBox(width: 6),
-                  Text(_note!, style: const TextStyle(fontSize: 12, color: Colors.black87)),
-                ],
-              ),
+              padding: const EdgeInsets.all(8),
+              child: Text(_note!, style: const TextStyle(fontSize: 12)),
             ),
-
-          // Map
-          Expanded(
-            flex: 3,
-            child: Stack(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
+            child: Row(
               children: [
-                FlutterMap(
-                  mapController: _map,
-                  options: MapOptions(
-                    initialCenter: center,
-                    initialZoom: 12,
-                  ),
-                  children: [
-                    TileLayer(
-                      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName: 'com.lediha.crm',
-                    ),
-                    if (_route.length > 1)
-                      PolylineLayer(
-                        polylines: [
-                          Polyline(
-                            points: _route,
-                            strokeWidth: 4.5,
-                            color: AppColors.brandRed,
-                          ),
-                        ],
-                      ),
-                    MarkerLayer(
-                      markers: [
-                        for (final p in _people)
-                          if (_selected == null || p['user_id']?.toString() == _selected)
-                            Marker(
-                              point: LatLng(toNum(p['lat']), toNum(p['lng'])),
-                              width: 100,
-                              height: 60,
-                              child: GestureDetector(
-                                onTap: () => _showRoute(p),
-                                child: Column(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white,
-                                        borderRadius: BorderRadius.circular(6),
-                                        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
-                                        border: Border.all(
-                                          color: p['user_id']?.toString() == _selected
-                                              ? AppColors.brandRed
-                                              : AppColors.brandTeal,
-                                          width: 1.5,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        str(p['full_name']) ?? 'Staff',
-                                        style: const TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppColors.textPrimary,
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    Icon(
-                                      Icons.location_on,
-                                      size: 32,
-                                      color: p['user_id']?.toString() == _selected
-                                          ? AppColors.brandRed
-                                          : AppColors.brandTeal,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                      ],
-                    ),
-                    RichAttributionWidget(
-                      attributions: [TextSourceAttribution('\u00A9 OpenStreetMap contributors')],
-                    ),
-                  ],
+                ChoiceChip(
+                  label: Text('On duty ($onDutyCount)'),
+                  selected: _onlyOnDuty,
+                  onSelected: (_) => setState(() => _onlyOnDuty = true),
                 ),
-
-                // Distance badge if route loaded
-                if (_route.isNotEmpty)
-                  Positioned(
-                    left: 12,
-                    top: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(8),
-                        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.route, size: 16, color: AppColors.brandRed),
-                          const SizedBox(width: 6),
-                          Text(
-                            '${_totalDistanceKm.toStringAsFixed(1)} km traveled \u00B7 ${_route.length} GPS points',
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                          ),
-                        ],
-                      ),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: const Text('Everyone'),
+                  selected: !_onlyOnDuty,
+                  onSelected: (_) => setState(() => _onlyOnDuty = false),
+                ),
+                const Spacer(),
+                Flexible(
+                  child: TextButton.icon(
+                    onPressed: _pickDay,
+                    icon: const Icon(Icons.event, size: 18),
+                    label: Text(
+                      sameDay(_day, DateTime.now()) ? 'Today' : fmtDate(_day),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-
-                // Re-center FAB
-                Positioned(
-                  right: 12,
-                  bottom: 12,
-                  child: FloatingActionButton.small(
-                    backgroundColor: Colors.white,
-                    foregroundColor: AppColors.brandRed,
-                    onPressed: () {
-                      if (_people.isNotEmpty) {
-                        _map.move(
-                          LatLng(toNum(_people.first['lat']), toNum(_people.first['lng'])),
-                          13,
-                        );
-                      }
-                    },
-                    child: const Icon(Icons.center_focus_strong),
                   ),
                 ),
               ],
             ),
           ),
-
-          // Bottom List of Technicians
           Expanded(
-            flex: 2,
-            child: _loading
-                ? const Center(child: CircularProgressIndicator(color: AppColors.brandRed))
-                : _people.isEmpty
-                    ? const EmptyState(
-                        'No location recorded yet.\nPositions update automatically when technicians check in.',
-                        icon: Icons.location_off,
-                      )
-                    : ListView.builder(
-                        itemCount: _people.length,
-                        itemBuilder: (_, i) {
-                          final p = _people[i];
-                          final isSel = p['user_id']?.toString() == _selected;
-                          final phone = str(p['phone']);
-
-                          return Card(
-                            margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              side: BorderSide(
-                                color: isSel ? AppColors.brandRed : AppColors.divider,
-                                width: isSel ? 1.8 : 0.8,
-                              ),
-                            ),
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor: isSel
-                                    ? AppColors.brandRed.withAlpha(25)
-                                    : AppColors.brandTeal.withAlpha(25),
-                                child: Icon(
-                                  Icons.handyman,
-                                  color: isSel ? AppColors.brandRed : AppColors.brandTeal,
-                                  size: 18,
+            flex: 5,
+            child: FlutterMap(
+              mapController: _map,
+              options: MapOptions(initialCenter: center, initialZoom: 12),
+              children: [
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.lediha.lediha_crm',
+                ),
+                if (_route.length > 1)
+                  PolylineLayer(
+                    polylines: [
+                      Polyline(
+                        points: _route,
+                        strokeWidth: 5,
+                        color: AppColors.brandRed,
+                      ),
+                    ],
+                  ),
+                if (_route.length > 1)
+                  MarkerLayer(
+                    markers: [
+                      Marker(
+                        point: _route.first,
+                        width: 24,
+                        height: 24,
+                        child: const Icon(
+                          Icons.flag_circle,
+                          color: AppColors.statusConverted,
+                          size: 24,
+                        ),
+                      ),
+                      Marker(
+                        point: _route.last,
+                        width: 24,
+                        height: 24,
+                        child: const Icon(
+                          Icons.stop_circle,
+                          color: AppColors.brandRedDark,
+                          size: 24,
+                        ),
+                      ),
+                    ],
+                  ),
+                ValueListenableBuilder<Position?>(
+                  valueListenable: LocationService.latestPosition,
+                  builder: (context, pos, _) => MarkerLayer(
+                    markers: [
+                      if (pos != null && LocationService.isTracking.value)
+                        Marker(
+                          point: LatLng(pos.latitude, pos.longitude),
+                          width: 40,
+                          height: 40,
+                          child: const Icon(
+                            Icons.my_location,
+                            color: Colors.blue,
+                            size: 30,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                MarkerLayer(
+                  markers: [
+                    for (final p in withPos)
+                      Marker(
+                        point: _point(p),
+                        width: 96,
+                        height: 62,
+                        child: GestureDetector(
+                          onTap: () => _focus(p),
+                          child: Column(
+                            children: [
+                              Container(
+                                constraints: const BoxConstraints(maxWidth: 92),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 1,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: AppColors.divider),
+                                ),
+                                child: Text(
+                                  (str(p['full_name']) ?? '').split(' ').first,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
-                              title: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      str(p['full_name']) ?? 'Technician',
-                                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                                    ),
-                                  ),
-                                  if (isSel)
-                                    const Pill('Viewing Route', color: AppColors.brandRed, icon: Icons.map),
-                                ],
+                              Icon(
+                                Icons.location_on,
+                                size: 34,
+                                color: p['user_id'].toString() == _selected
+                                    ? AppColors.brandRed
+                                    : _status(p).color,
                               ),
-                              subtitle: Text(
-                                'Last seen: ${fmtDateTime(p['recorded_at'])}\n'
-                                'Coords: ${toNum(p['lat']).toStringAsFixed(4)}, ${toNum(p['lng']).toStringAsFixed(4)}',
-                                style: const TextStyle(fontSize: 11),
-                              ),
-                              isThreeLine: true,
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (phone != null && phone.isNotEmpty) ...[
-                                    IconButton(
-                                      icon: const Icon(Icons.call, color: AppColors.brandTeal, size: 20),
-                                      tooltip: 'Call Technician',
-                                      onPressed: () => callNumber(phone),
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(Icons.chat, color: Colors.green, size: 20),
-                                      tooltip: 'WhatsApp',
-                                      onPressed: () => whatsappNumber(phone),
-                                    ),
-                                  ],
-                                  IconButton(
-                                    icon: const Icon(Icons.timeline, color: AppColors.brandRed, size: 22),
-                                    tooltip: 'Show Route Path',
-                                    onPressed: () => _showRoute(p),
-                                  ),
-                                ],
-                              ),
-                              onTap: () => _showRoute(p),
-                            ),
-                          );
-                        },
+                            ],
+                          ),
+                        ),
                       ),
+                  ],
+                ),
+                RichAttributionWidget(
+                  attributions: [
+                    TextSourceAttribution('\u00A9 OpenStreetMap contributors'),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          if (_selected != null)
+            Container(
+              width: double.infinity,
+              color: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: _loadingRoute
+                  ? const Text(
+                      'Loading route...',
+                      style: TextStyle(fontSize: 12),
+                    )
+                  : Text(
+                      _route.length > 1
+                          ? '${selectedName ?? 'Route'} - ${sameDay(_day, DateTime.now()) ? 'today' : fmtDate(_day)}: '
+                                '${_route.length} points, about ${_routeKm.toStringAsFixed(1)} km '
+                                '(green flag = start, red = end)'
+                          : 'No route recorded for ${selectedName ?? 'this person'} on this day.',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+            ),
+          Expanded(
+            flex: 5,
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : shown.isEmpty
+                ? const EmptyState(
+                    'Nobody to show yet.\n'
+                    '1) Mark an employee present in Attendance.\n'
+                    '2) They open the app and allow location.\n'
+                    '3) Their position appears here within a few minutes.',
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(10, 4, 10, 16),
+                    itemCount: shown.length,
+                    itemBuilder: (_, i) => _tile(shown[i]),
+                  ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _tile(Rec p) {
+    final st = _status(p);
+    final id = p['user_id'].toString();
+    final phone = str(p['phone']) ?? '';
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: id == _selected ? AppColors.brandRed : Colors.transparent,
+          width: 1.5,
+        ),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: _hasPos(p)
+            ? () => _focus(p)
+            : () => toast(
+                context,
+                'No position received from ${p['full_name']} yet.',
+              ),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 18,
+                    backgroundColor: st.color.withAlpha(36),
+                    child: Icon(st.icon, color: st.color, size: 20),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          str(p['full_name']) ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        Text(
+                          st.label,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: st.color,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              if (st.hint != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    st.hint!,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 4),
+              // Wrap, not Row: the buttons flow onto a second line on narrow phones instead of overflowing.
+              Wrap(
+                spacing: 6,
+                runSpacing: 0,
+                children: [
+                  if (_onDuty(p))
+                    TextButton.icon(
+                      onPressed: () => _locateNow(p),
+                      icon: const Icon(Icons.radar, size: 18),
+                      label: const Text('Locate now'),
+                    ),
+                  if (_hasPos(p))
+                    TextButton.icon(
+                      onPressed: () => _loadRoute(id),
+                      icon: const Icon(Icons.route, size: 18),
+                      label: const Text('Route'),
+                    ),
+                  if (_hasPos(p))
+                    TextButton.icon(
+                      onPressed: () =>
+                          openInMaps(toNum(p['lat']), toNum(p['lng'])),
+                      icon: const Icon(Icons.directions, size: 18),
+                      label: const Text('Maps'),
+                    ),
+                  if (phone.isNotEmpty)
+                    TextButton.icon(
+                      onPressed: () => callNumber(phone),
+                      icon: const Icon(Icons.call, size: 18),
+                      label: const Text('Call'),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
