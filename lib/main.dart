@@ -4,6 +4,7 @@ import 'app.dart';
 import 'core/config_error.dart';
 import 'core/env.dart';
 import 'data/app_auth.dart';
+import 'data/app_settings.dart';
 import 'data/store.dart';
 import 'data/sync_service.dart';
 
@@ -11,7 +12,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Env.load();
   if (!Env.isConfigured) {
-    runApp(const ConfigErrorApp());
+    runApp(ConfigErrorApp(details: Env.problem.isEmpty ? null : Env.problem));
     return;
   }
   if (Env.looksLikeSecretKey) {
@@ -27,6 +28,7 @@ Future<void> main() async {
       publishableKey: Env.supabasePublishableKey,
     );
     await Store.init();
+    await AppSettings.init();
     await AppAuth.instance.init();
   } catch (e) {
     runApp(ConfigErrorApp(details: 'Start-up failed: $e'));

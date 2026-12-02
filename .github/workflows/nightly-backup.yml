@@ -1,7 +1,5 @@
 name: nightly-backup
 on:
-  schedule:
-    - cron: "30 20 * * *"   # 02:00 India time
   workflow_dispatch:
 jobs:
   backup:

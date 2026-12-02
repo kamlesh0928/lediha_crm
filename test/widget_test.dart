@@ -2,6 +2,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lediha_crm/core/env.dart';
 import 'package:lediha_crm/core/util.dart';
+import 'package:lediha_crm/data/app_settings.dart';
+import 'package:lediha_crm/features/leads/leads_filter.dart';
 
 void main() {
   test('normPhone keeps the last 10 digits', () {
@@ -40,4 +42,21 @@ void main() {
   test('secret-key detector is off when nothing is configured', () {
     expect(Env.looksLikeSecretKey, isFalse);
   });
+
+  test('work settings accept valid numbers and ignore bad ones', () {
+    AppSettings.apply({'shift_start_hour': 9, 'late_grace_minutes': 999, 'location_interval_minutes': '2'});
+    expect(AppSettings.shiftHour, 9);
+    expect(AppSettings.graceMinutes, isNot(999));
+    expect(AppSettings.locationMinutes, 2);
+  });
+
+  test('leads filter knows when it is the default and counts extras', () {
+    const f = LeadsFilter();
+    expect(f.isDefault, isTrue);
+    final g = f.copyWith(status: 'new', source: 'facebook');
+    expect(g.isDefault, isFalse);
+    expect(g.extraCount, 1);
+    expect(g.copyWith(source: null).extraCount, 0);
+  });
 }
+

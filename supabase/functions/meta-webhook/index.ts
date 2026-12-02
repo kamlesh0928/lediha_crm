@@ -96,15 +96,8 @@ function fromDm(source: "instagram" | "messenger", msg: any): LeadInput | null {
   };
 }
 
-// Returns true when handled (or safely skipped), false when it failed and Meta should retry.
-async function handle(eventId: string, source: string, payload: unknown, build: () => Promise<LeadInput | null>) {
-  const ins = await db.from("meta_events").insert({ external_event_id: eventId, source, payload });
-  if (ins.error) {
-    if (ins.error.code !== "23505") { console.error(ins.error); return false; }
-    const { data: ex } = await db.from("meta_events").select("status,attempts").eq("external_event_id", eventId).single();
-    if (ex?.status !== "failed") return true;               // already handled
-    await db.from("meta_events").update({ attempts: (ex.attempts ?? 0) + 1 }).eq("external_event_id", eventId);
-  }
+// Builds the lead for one stored event and saves it. Used for new events and for admin retries.
+async function processEvent(eventId: string, build: () => Promise<LeadInput | null>): Promise<boolean> {
   try {
     const lead = await build();
     if (!lead) {
@@ -125,6 +118,52 @@ async function handle(eventId: string, source: string, payload: unknown, build: 
       .eq("external_event_id", eventId);
     return false;
   }
+}
+
+// Returns true when handled (or safely skipped), false when it failed and Meta should retry.
+async function handle(eventId: string, source: string, payload: unknown, build: () => Promise<LeadInput | null>) {
+  const ins = await db.from("meta_events").insert({ external_event_id: eventId, source, payload });
+  if (ins.error) {
+    if (ins.error.code !== "23505") { console.error(ins.error); return false; }
+    const { data: ex } = await db.from("meta_events").select("status,attempts").eq("external_event_id", eventId).single();
+    if (ex?.status !== "failed") return true;               // already handled
+    await db.from("meta_events").update({ attempts: (ex.attempts ?? 0) + 1 }).eq("external_event_id", eventId);
+  }
+  return await processEvent(eventId, build);
+}
+
+// ---- Admin calls from the app: connection status and "retry" for a failed event ---------
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+async function adminCall(req: Request, raw: string): Promise<Response> {
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!token) return json({ error: "Not signed in." }, 401);
+  const { data: { user } } = await db.auth.getUser(token);
+  if (!user) return json({ error: "Not signed in." }, 401);
+  const { data: me } = await db.from("profiles").select("role,is_active").eq("id", user.id).single();
+  if (!me || me.role !== "admin" || !me.is_active) return json({ error: "Admins only." }, 403);
+
+  let body: any;
+  try { body = JSON.parse(raw); } catch { return json({ error: "Bad JSON" }, 400); }
+
+  if (body.action === "status") {
+    // Only says whether each secret is set - never the secret itself.
+    return json({ configured: { verify_token: !!VERIFY, app_secret: !!APP_SECRET, page_token: !!PAGE_TOKEN } });
+  }
+  if (body.action === "retry") {
+    const { data: ev } = await db.from("meta_events").select("*").eq("id", body.event_id).single();
+    if (!ev) return json({ error: "Event not found." }, 404);
+    let build: (() => Promise<LeadInput | null>) | null = null;
+    if (ev.source === "facebook") build = () => fromLeadgen(ev.payload);
+    else if (ev.source === "whatsapp") build = async () => fromWhatsApp(ev.payload, []);
+    else if (ev.source === "instagram" || ev.source === "messenger") build = async () => fromDm(ev.source, ev.payload);
+    if (!build) return json({ error: "This event cannot be retried." }, 400);
+    await db.from("meta_events").update({ attempts: (ev.attempts ?? 0) + 1 }).eq("id", ev.id);
+    const ok = await processEvent(ev.external_event_id, build);
+    return json({ ok });
+  }
+  return json({ error: "Unknown action." }, 400);
 }
 
 async function processBody(body: any): Promise<boolean> {
@@ -168,6 +207,9 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
 
   const raw = await req.text();
+  if (!req.headers.get("x-hub-signature-256") && req.headers.get("Authorization")) {
+    return await adminCall(req, raw);
+  }
   if (!(await validSignature(raw, req.headers.get("x-hub-signature-256")))) {
     return new Response("Bad signature", { status: 401 });
   }
