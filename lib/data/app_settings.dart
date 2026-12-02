@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import '../core/constants.dart';
 import 'store.dart';
 
@@ -29,7 +28,6 @@ class AppSettings {
   }
 
   /// Takes the JSON stored in the database. Missing or out-of-range numbers keep their old value.
-  @visibleForTesting
   static void apply(dynamic value) {
     if (value is! Map) return;
     int pick(String key, int fallback, int min, int max) {

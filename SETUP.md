@@ -241,15 +241,14 @@ iPhone push needs an Apple Developer account, `GoogleService-Info.plist` and a M
 
 ---
 
-## Part 11 - Nightly backup (GitHub)
+## Part 11 - Backups
 
-The free Supabase plan has no managed backups, so this job is your safety net.
+The nightly GitHub backup is switched OFF in this project (the workflow only runs by hand).
 
-1. [ ] Create a **private** GitHub repository and push the project (`git status` must not show `env.json`).
-2. [ ] Supabase → Project Settings → API Keys → create a **Secret key** named `backup` and copy it.
-3. [ ] GitHub repo → Settings → Secrets and variables → Actions → **New repository secret**: `SUPABASE_URL` (your project URL) and `SUPABASE_SECRET_KEY` (the `sb_secret_...` key, no quotes or spaces).
-4. [ ] Actions tab → **nightly-backup** → **Run workflow**. When it is green, open the run and download the artifact (one CSV per table). It then runs every night at 02:00 India time and keeps 30 days.
-5. [ ] The admin can also export from the app: **More → Export All Data (CSV)**, and the Leads and Reports screens export what is filtered on screen.
+- [ ] Export data regularly: **More -> Export All Data (CSV)** (the admin phone also saves a daily copy when the app is opened).
+- [ ] The free Supabase plan keeps no backups of its own, so keep your exports somewhere safe (Google Drive, a PC folder).
+- [ ] To turn the nightly backup back on: put `schedule: - cron: "30 20 * * *"` back under `on:` in `.github/workflows/nightly-backup.yml`, add the GitHub secrets `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (a Supabase secret key), and run the workflow once from the Actions tab.
+- [ ] Optional housekeeping: delete location points older than 90 days with `select public.prune_old_location_pings(90);`
 
 Optional housekeeping: the location table grows over time. Delete points older than 90 days with
 ```sql
