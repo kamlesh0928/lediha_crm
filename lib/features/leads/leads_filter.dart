@@ -4,7 +4,8 @@ import 'package:flutter/foundation.dart';
 /// opens the Leads tab already filtered.
 class LeadsFilter {
   const LeadsFilter({
-    this.status = 'all', // all | unassigned | hot | open | new | contacted | follow_up | converted | lost
+    this.status =
+        'all', // all | unassigned | hot | open | new | contacted | follow_up | converted | lost
     this.source,
     this.ownerId,
     this.followupDue = false,
@@ -20,7 +21,12 @@ class LeadsFilter {
   final DateTime? to; // received on or before
 
   bool get isDefault =>
-      status == 'all' && source == null && ownerId == null && !followupDue && from == null && to == null;
+      status == 'all' &&
+      source == null &&
+      ownerId == null &&
+      !followupDue &&
+      from == null &&
+      to == null;
 
   /// How many extra filters (besides the status chips) are active.
   int get extraCount =>
@@ -36,18 +42,18 @@ class LeadsFilter {
     bool? followupDue,
     Object? from = _keep,
     Object? to = _keep,
-  }) =>
-      LeadsFilter(
-        status: status ?? this.status,
-        source: identical(source, _keep) ? this.source : source as String?,
-        ownerId: identical(ownerId, _keep) ? this.ownerId : ownerId as String?,
-        followupDue: followupDue ?? this.followupDue,
-        from: identical(from, _keep) ? this.from : from as DateTime?,
-        to: identical(to, _keep) ? this.to : to as DateTime?,
-      );
+  }) => LeadsFilter(
+    status: status ?? this.status,
+    source: identical(source, _keep) ? this.source : source as String?,
+    ownerId: identical(ownerId, _keep) ? this.ownerId : ownerId as String?,
+    followupDue: followupDue ?? this.followupDue,
+    from: identical(from, _keep) ? this.from : from as DateTime?,
+    to: identical(to, _keep) ? this.to : to as DateTime?,
+  );
 }
 
 const Object _keep = Object();
 
 /// Set by other screens to ask the Leads tab to apply a filter; the tab clears it once applied.
-final ValueNotifier<LeadsFilter?> leadsFilterRequest = ValueNotifier<LeadsFilter?>(null);
+final ValueNotifier<LeadsFilter?> leadsFilterRequest =
+    ValueNotifier<LeadsFilter?>(null);

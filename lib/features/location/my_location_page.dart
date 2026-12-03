@@ -41,7 +41,11 @@ class _MyLocationPageState extends State<MyLocationPage> {
       final uid = AppAuth.instance.uid;
       if (uid != null) {
         final now = DateTime.now();
-        final start = DateTime(now.year, now.month, now.day).toUtc().toIso8601String();
+        final start = DateTime(
+          now.year,
+          now.month,
+          now.day,
+        ).toUtc().toIso8601String();
 
         try {
           final rows = await Supabase.instance.client
@@ -53,7 +57,7 @@ class _MyLocationPageState extends State<MyLocationPage> {
               .limit(500);
 
           _routePoints = [
-            for (final r in rows) LatLng(toNum(r['lat']), toNum(r['lng']))
+            for (final r in rows) LatLng(toNum(r['lat']), toNum(r['lng'])),
           ];
         } catch (_) {
           // Offline
@@ -97,7 +101,9 @@ class _MyLocationPageState extends State<MyLocationPage> {
   Widget build(BuildContext context) {
     final center = _currentPos != null
         ? LatLng(_currentPos!.latitude, _currentPos!.longitude)
-        : (_routePoints.isNotEmpty ? _routePoints.last : const LatLng(18.5204, 73.8567));
+        : (_routePoints.isNotEmpty
+              ? _routePoints.last
+              : const LatLng(18.5204, 73.8567));
 
     return Scaffold(
       appBar: AppBar(
@@ -108,7 +114,10 @@ class _MyLocationPageState extends State<MyLocationPage> {
                 ? const SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
                   )
                 : const Icon(Icons.my_location),
             tooltip: 'Update position now',
@@ -117,13 +126,18 @@ class _MyLocationPageState extends State<MyLocationPage> {
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.brandRed))
+          ? const Center(
+              child: CircularProgressIndicator(color: AppColors.brandRed),
+            )
           : Column(
               children: [
                 // Top Tracking Status Card
                 Container(
                   color: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                   child: ValueListenableBuilder<bool>(
                     valueListenable: LocationService.isTracking,
                     builder: (context, tracking, _) {
@@ -139,7 +153,9 @@ class _MyLocationPageState extends State<MyLocationPage> {
                             ),
                             child: Icon(
                               tracking ? Icons.gps_fixed : Icons.gps_off,
-                              color: tracking ? AppColors.brandTeal : Colors.grey,
+                              color: tracking
+                                  ? AppColors.brandTeal
+                                  : Colors.grey,
                               size: 24,
                             ),
                           ),
@@ -152,13 +168,17 @@ class _MyLocationPageState extends State<MyLocationPage> {
                                   children: [
                                     Flexible(
                                       child: Text(
-                                        tracking ? 'Location is ON' : 'Location is OFF',
+                                        tracking
+                                            ? 'Location is ON'
+                                            : 'Location is OFF',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
                                           fontSize: 15,
                                           fontWeight: FontWeight.w700,
-                                          color: tracking ? AppColors.brandTealDark : AppColors.textPrimary,
+                                          color: tracking
+                                              ? AppColors.brandTealDark
+                                              : AppColors.textPrimary,
                                         ),
                                       ),
                                     ),
@@ -181,9 +201,12 @@ class _MyLocationPageState extends State<MyLocationPage> {
                                     tracking
                                         ? 'You are on duty. Your position is shared with the office.'
                                         : duty
-                                            ? 'You are on duty, but location is not working. Tap Turn on.'
-                                            : 'Location is recorded only while you are on duty. It starts by itself when your manager marks you present.',
-                                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                        ? 'You are on duty, but location is not working. Tap Turn on.'
+                                        : 'Location is recorded only while you are on duty. It starts by itself when your manager marks you present.',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textSecondary,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -196,8 +219,13 @@ class _MyLocationPageState extends State<MyLocationPage> {
                                     onPressed: _enableForDuty,
                                     child: const Text('Turn on'),
                                   )
-                                : Icon(tracking ? Icons.lock_outline : Icons.lock_clock,
-                                    color: AppColors.textMuted, size: 22),
+                                : Icon(
+                                    tracking
+                                        ? Icons.lock_outline
+                                        : Icons.lock_clock,
+                                    color: AppColors.textMuted,
+                                    size: 22,
+                                  ),
                           ),
                         ],
                       );
@@ -208,8 +236,17 @@ class _MyLocationPageState extends State<MyLocationPage> {
                   Container(
                     width: double.infinity,
                     color: AppColors.brandYellowLight,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                    child: Text(_statusNote!, style: const TextStyle(fontSize: 11, color: Colors.black87)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 6,
+                    ),
+                    child: Text(
+                      _statusNote!,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Colors.black87,
+                      ),
+                    ),
                   ),
                 const Divider(height: 1),
 
@@ -225,7 +262,8 @@ class _MyLocationPageState extends State<MyLocationPage> {
                         ),
                         children: [
                           TileLayer(
-                            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                            urlTemplate:
+                                'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                             userAgentPackageName: 'com.lediha.crm',
                           ),
                           if (_routePoints.length > 1)
@@ -242,19 +280,30 @@ class _MyLocationPageState extends State<MyLocationPage> {
                             markers: [
                               if (_currentPos != null)
                                 Marker(
-                                  point: LatLng(_currentPos!.latitude, _currentPos!.longitude),
+                                  point: LatLng(
+                                    _currentPos!.latitude,
+                                    _currentPos!.longitude,
+                                  ),
                                   width: 60,
                                   height: 60,
                                   child: const Column(
                                     children: [
-                                      Icon(Icons.location_on, color: AppColors.brandRed, size: 38),
+                                      Icon(
+                                        Icons.location_on,
+                                        color: AppColors.brandRed,
+                                        size: 38,
+                                      ),
                                     ],
                                   ),
                                 ),
                             ],
                           ),
                           RichAttributionWidget(
-                            attributions: [TextSourceAttribution('\u00A9 OpenStreetMap contributors')],
+                            attributions: [
+                              TextSourceAttribution(
+                                '\u00A9 OpenStreetMap contributors',
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -269,7 +318,12 @@ class _MyLocationPageState extends State<MyLocationPage> {
                           onPressed: () {
                             if (_currentPos != null) {
                               _mapController.move(
-                                  LatLng(_currentPos!.latitude, _currentPos!.longitude), 16);
+                                LatLng(
+                                  _currentPos!.latitude,
+                                  _currentPos!.longitude,
+                                ),
+                                16,
+                              );
                             }
                           },
                           child: const Icon(Icons.my_location),
@@ -282,7 +336,10 @@ class _MyLocationPageState extends State<MyLocationPage> {
                 // Bottom Coordinates & Info Panel
                 Container(
                   color: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
                   child: SafeArea(
                     top: false,
                     child: Column(
@@ -338,7 +395,9 @@ class _MyLocationPageState extends State<MyLocationPage> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: FilledButton.icon(
-                                style: FilledButton.styleFrom(backgroundColor: AppColors.brandTeal),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: AppColors.brandTeal,
+                                ),
                                 icon: const Icon(Icons.send, size: 16),
                                 label: const Text('Send Ping'),
                                 onPressed: _pingNow,

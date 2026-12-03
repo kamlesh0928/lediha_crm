@@ -28,15 +28,18 @@ const permInfo = <AppPermission, PermInfo>{
   AppPermission.location: PermInfo(
     icon: Icons.location_on_outlined,
     title: 'Location',
-    why: 'Records where field work happens, so the company can see visits and routes.',
-    when: 'Only between Check in and Check out. Nothing is recorded outside work time. '
+    why:
+        'Records where field work happens, so the company can see visits and routes.',
+    when:
+        'Only between Check in and Check out. Nothing is recorded outside work time. '
         'Your phone shows a notification or indicator while it is on.',
     ifDenied: 'You can still check in, but your position is not saved.',
   ),
   AppPermission.notifications: PermInfo(
     icon: Icons.notifications_outlined,
     title: 'Notifications',
-    why: 'Alerts for new leads, tasks and messages, even when the app is closed. '
+    why:
+        'Alerts for new leads, tasks and messages, even when the app is closed. '
         'Also needed for the notice shown while location is being recorded.',
     when: 'Whenever something new is assigned to you or someone messages you.',
     ifDenied: 'You will only see new items when you open the app.',
@@ -50,10 +53,13 @@ class Permissions {
     switch (p) {
       case AppPermission.location:
         final loc = await Geolocator.checkPermission();
-        if (loc == LocationPermission.always || loc == LocationPermission.whileInUse) {
+        if (loc == LocationPermission.always ||
+            loc == LocationPermission.whileInUse) {
           return PermState.granted;
         }
-        return loc == LocationPermission.deniedForever ? PermState.blocked : PermState.denied;
+        return loc == LocationPermission.deniedForever
+            ? PermState.blocked
+            : PermState.denied;
       case AppPermission.notifications:
         final note = await Permission.notification.status;
         if (note.isGranted || note.isProvisional) return PermState.granted;
@@ -88,12 +94,19 @@ class Permissions {
         context: context,
         builder: (dc) => AlertDialog(
           title: const Text('Switch on GPS'),
-          content: const Text('Location is allowed, but your phone\'s location switch is off. '
-              'Turn it on so your position can be recorded.'),
+          content: const Text(
+            'Location is allowed, but your phone\'s location switch is off. '
+            'Turn it on so your position can be recorded.',
+          ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dc, false), child: const Text('Later')),
+            TextButton(
+              onPressed: () => Navigator.pop(dc, false),
+              child: const Text('Later'),
+            ),
             FilledButton(
-                onPressed: () => Navigator.pop(dc, true), child: const Text('Open settings')),
+              onPressed: () => Navigator.pop(dc, true),
+              child: const Text('Open settings'),
+            ),
           ],
         ),
       );
@@ -102,14 +115,22 @@ class Permissions {
     return AskResult.granted;
   }
 
-  static Future<bool> _explain(BuildContext context, AppPermission p, {bool blocked = false}) async {
+  static Future<bool> _explain(
+    BuildContext context,
+    AppPermission p, {
+    bool blocked = false,
+  }) async {
     final info = permInfo[p]!;
     final r = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (dc) => AlertDialog(
         icon: Icon(info.icon, size: 36),
-        title: Text(blocked ? '${info.title} is turned off' : 'Allow ${info.title.toLowerCase()}?'),
+        title: Text(
+          blocked
+              ? '${info.title} is turned off'
+              : 'Allow ${info.title.toLowerCase()}?',
+        ),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -132,11 +153,13 @@ class Permissions {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(dc, false),
-              child: Text(blocked ? 'Cancel' : 'Not now')),
+            onPressed: () => Navigator.pop(dc, false),
+            child: Text(blocked ? 'Cancel' : 'Not now'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(dc, true),
-              child: Text(blocked ? 'Open settings' : 'Continue')),
+            onPressed: () => Navigator.pop(dc, true),
+            child: Text(blocked ? 'Open settings' : 'Continue'),
+          ),
         ],
       ),
     );
@@ -144,12 +167,18 @@ class Permissions {
   }
 
   static Widget _line(String head, String text) => Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(head, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-          Text(text),
-        ]),
-      );
+    padding: const EdgeInsets.only(top: 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          head,
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+        ),
+        Text(text),
+      ],
+    ),
+  );
 
   /// First sign-in on this phone: list everything the app may ask for, before any prompt.
   static Future<void> showIntroOnce(BuildContext context) async {
@@ -165,23 +194,38 @@ class Permissions {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('LEDiHA CRM will ask for the permissions below. Before each one you '
-                  'will see a short explanation, and you can say no.'),
+              const Text(
+                'LEDiHA CRM will ask for the permissions below. Before each one you '
+                'will see a short explanation, and you can say no.',
+              ),
               const SizedBox(height: 12),
               for (final p in AppPermission.values)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Icon(permInfo[p]!.icon),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(permInfo[p]!.title,
-                            style: const TextStyle(fontWeight: FontWeight.w700)),
-                        Text(permInfo[p]!.why, style: const TextStyle(fontSize: 13)),
-                      ]),
-                    ),
-                  ]),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(permInfo[p]!.icon),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              permInfo[p]!.title,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              permInfo[p]!.why,
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               const Text(
                 'Not used: camera, microphone, contacts, photos, files or phone calls. '
@@ -193,7 +237,10 @@ class Permissions {
           ),
         ),
         actions: [
-          FilledButton(onPressed: () => Navigator.pop(dc), child: const Text('Continue')),
+          FilledButton(
+            onPressed: () => Navigator.pop(dc),
+            child: const Text('Continue'),
+          ),
         ],
       ),
     );

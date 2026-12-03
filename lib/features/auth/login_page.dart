@@ -46,30 +46,45 @@ class _LoginPageState extends State<LoginPage> {
       context: context,
       builder: (dc) => AlertDialog(
         title: const Text('Forgot password'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Enter your login email. Your manager is notified and will set a new password for you.'),
-          const SizedBox(height: 12),
-          TextField(
-            controller: ctl,
-            keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(labelText: 'Email'),
-          ),
-        ]),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Enter your login email. Your manager is notified and will set a new password for you.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(labelText: 'Email'),
+            ),
+          ],
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dc, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dc, true), child: const Text('Send request')),
+          TextButton(
+            onPressed: () => Navigator.pop(dc, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dc, true),
+            child: const Text('Send request'),
+          ),
         ],
       ),
     );
     if (send != true || ctl.text.trim().isEmpty) return;
     String msg;
     try {
-      await Supabase.instance.client.rpc('request_password_reset', params: {'p_email': ctl.text.trim()});
+      await Supabase.instance.client.rpc(
+        'request_password_reset',
+        params: {'p_email': ctl.text.trim()},
+      );
       msg = 'Request sent. Your manager will contact you with a new password.';
     } catch (_) {
       msg = 'Could not send the request. Check your internet connection.';
     }
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    if (mounted)
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   @override
@@ -88,7 +103,10 @@ class _LoginPageState extends State<LoginPage> {
                 children: [
                   // Logo Card & Header
                   Container(
-                    padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 20,
+                      horizontal: 16,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(20),
@@ -119,7 +137,10 @@ class _LoginPageState extends State<LoginPage> {
                                 ),
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
                                 margin: const EdgeInsets.only(left: 6),
                                 decoration: BoxDecoration(
                                   color: AppColors.brandRed,
@@ -149,7 +170,10 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                         const SizedBox(height: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.brandTeal.withAlpha(25),
                             borderRadius: BorderRadius.circular(12),
@@ -173,7 +197,9 @@ class _LoginPageState extends State<LoginPage> {
                   Card(
                     elevation: 3,
                     shadowColor: Colors.black.withAlpha(25),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                    ),
                     child: Padding(
                       padding: const EdgeInsets.all(22),
                       child: Column(
@@ -187,7 +213,11 @@ class _LoginPageState extends State<LoginPage> {
                                   color: AppColors.brandRed.withAlpha(20),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
-                                child: const Icon(Icons.lock_open, color: AppColors.brandRed, size: 20),
+                                child: const Icon(
+                                  Icons.lock_open,
+                                  color: AppColors.brandRed,
+                                  size: 20,
+                                ),
                               ),
                               const SizedBox(width: 10),
                               const Text(
@@ -216,9 +246,16 @@ class _LoginPageState extends State<LoginPage> {
                             onSubmitted: (_) => _login(),
                             decoration: InputDecoration(
                               labelText: 'Password',
-                              prefixIcon: const Icon(Icons.lock_outline, size: 20),
+                              prefixIcon: const Icon(
+                                Icons.lock_outline,
+                                size: 20,
+                              ),
                               suffixIcon: IconButton(
-                                icon: Icon(_hide ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                                icon: Icon(
+                                  _hide
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                ),
                                 onPressed: () => setState(() => _hide = !_hide),
                               ),
                             ),
@@ -234,12 +271,19 @@ class _LoginPageState extends State<LoginPage> {
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.error_outline, color: Colors.red, size: 18),
+                                  const Icon(
+                                    Icons.error_outline,
+                                    color: Colors.red,
+                                    size: 18,
+                                  ),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
                                       _error!,
-                                      style: TextStyle(color: Colors.red.shade900, fontSize: 12),
+                                      style: TextStyle(
+                                        color: Colors.red.shade900,
+                                        fontSize: 12,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -253,20 +297,33 @@ class _LoginPageState extends State<LoginPage> {
                               style: FilledButton.styleFrom(
                                 backgroundColor: AppColors.brandRed,
                                 elevation: 2,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
                               ),
                               onPressed: _busy ? null : _login,
                               child: _busy
                                   ? const SizedBox(
                                       height: 20,
                                       width: 20,
-                                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
                                   : const Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
                                       children: [
                                         Icon(Icons.login, size: 18),
                                         SizedBox(width: 8),
-                                        Text('Sign In to CRM', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                                        Text(
+                                          'Sign In to CRM',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 15,
+                                          ),
+                                        ),
                                       ],
                                     ),
                             ),
@@ -284,7 +341,10 @@ class _LoginPageState extends State<LoginPage> {
                   const Text(
                     'Your manager gets a request and sets a new password for you.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: AppColors.textSecondary, fontSize: 11),
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 11,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   const Text(

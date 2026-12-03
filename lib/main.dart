@@ -16,10 +16,13 @@ Future<void> main() async {
     return;
   }
   if (Env.looksLikeSecretKey) {
-    runApp(const ConfigErrorApp(
-      details: 'The key in your config looks like a SECRET key. Use the PUBLISHABLE key '
-          '(starts with sb_publishable_). Secret keys must never be placed in the app.',
-    ));
+    runApp(
+      const ConfigErrorApp(
+        details:
+            'The key in your config looks like a SECRET key. Use the PUBLISHABLE key '
+            '(starts with sb_publishable_). Secret keys must never be placed in the app.',
+      ),
+    );
     return;
   }
   try {

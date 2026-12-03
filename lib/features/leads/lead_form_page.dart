@@ -70,10 +70,12 @@ class _LeadFormPageState extends State<LeadFormPage> {
     if (norm.isNotEmpty) {
       final leads = await Store.all('leads');
       if (!mounted) return;
-      final dups = leads.where((l) =>
-          l['id'] != widget.leadId &&
-          l['is_deleted'] != true &&
-          normPhone(str(l['phone'])) == norm);
+      final dups = leads.where(
+        (l) =>
+            l['id'] != widget.leadId &&
+            l['is_deleted'] != true &&
+            normPhone(str(l['phone'])) == norm,
+      );
       if (dups.isNotEmpty) {
         final d = dups.first;
         final ok = await confirmDialog(
@@ -92,7 +94,8 @@ class _LeadFormPageState extends State<LeadFormPage> {
             'received_at': nowIso(),
             'is_deleted': false,
           };
-    String? nz(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
+    String? nz(TextEditingController c) =>
+        c.text.trim().isEmpty ? null : c.text.trim();
     row.addAll({
       'customer_name': _name.text.trim(),
       'phone': _phone.text.trim(),
@@ -108,7 +111,8 @@ class _LeadFormPageState extends State<LeadFormPage> {
       'assigned_to': _assignedTo,
       'next_followup_at': _nextFollowup?.toUtc().toIso8601String(),
     });
-    if ((_status == 'converted' || _status == 'lost') && row['closed_at'] == null) {
+    if ((_status == 'converted' || _status == 'lost') &&
+        row['closed_at'] == null) {
       row['closed_at'] = nowIso();
     }
     await Store.put('leads', row);
@@ -119,10 +123,14 @@ class _LeadFormPageState extends State<LeadFormPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.leadId == null ? 'New TV Repair Lead' : 'Edit TV Repair Lead'),
+        title: Text(
+          widget.leadId == null ? 'New TV Repair Lead' : 'Edit TV Repair Lead',
+        ),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.brandRed))
+          ? const Center(
+              child: CircularProgressIndicator(color: AppColors.brandRed),
+            )
           : Form(
               key: _form,
               child: ListView(
@@ -142,7 +150,9 @@ class _LeadFormPageState extends State<LeadFormPage> {
                               labelText: 'Customer Name *',
                               prefixIcon: Icon(Icons.person_outline, size: 20),
                             ),
-                            validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                            validator: (v) => (v == null || v.trim().isEmpty)
+                                ? 'Required'
+                                : null,
                           ),
                           const SizedBox(height: 10),
                           TextFormField(
@@ -152,7 +162,9 @@ class _LeadFormPageState extends State<LeadFormPage> {
                               labelText: 'Phone Number *',
                               prefixIcon: Icon(Icons.phone_outlined, size: 20),
                             ),
-                            validator: (v) => normPhone(v).length < 10 ? 'Enter a valid phone number' : null,
+                            validator: (v) => normPhone(v).length < 10
+                                ? 'Enter a valid phone number'
+                                : null,
                           ),
                           const SizedBox(height: 10),
                           Row(
@@ -163,7 +175,10 @@ class _LeadFormPageState extends State<LeadFormPage> {
                                   keyboardType: TextInputType.emailAddress,
                                   decoration: const InputDecoration(
                                     labelText: 'Email',
-                                    prefixIcon: Icon(Icons.email_outlined, size: 20),
+                                    prefixIcon: Icon(
+                                      Icons.email_outlined,
+                                      size: 20,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -173,7 +188,10 @@ class _LeadFormPageState extends State<LeadFormPage> {
                                   controller: _area,
                                   decoration: const InputDecoration(
                                     labelText: 'Area / Pincode',
-                                    prefixIcon: Icon(Icons.location_on_outlined, size: 20),
+                                    prefixIcon: Icon(
+                                      Icons.location_on_outlined,
+                                      size: 20,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -212,7 +230,10 @@ class _LeadFormPageState extends State<LeadFormPage> {
                                   controller: _model,
                                   decoration: const InputDecoration(
                                     labelText: 'Model / Screen Size',
-                                    prefixIcon: Icon(Icons.aspect_ratio, size: 20),
+                                    prefixIcon: Icon(
+                                      Icons.aspect_ratio,
+                                      size: 20,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -230,14 +251,19 @@ class _LeadFormPageState extends State<LeadFormPage> {
                                   onTap: () => setState(() => _brand.text = b),
                                   borderRadius: BorderRadius.circular(6),
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: _brand.text == b
                                           ? AppColors.brandRed.withAlpha(20)
                                           : Colors.grey.shade100,
                                       borderRadius: BorderRadius.circular(6),
                                       border: Border.all(
-                                        color: _brand.text == b ? AppColors.brandRed : Colors.grey.shade300,
+                                        color: _brand.text == b
+                                            ? AppColors.brandRed
+                                            : Colors.grey.shade300,
                                         width: 0.8,
                                       ),
                                     ),
@@ -245,8 +271,12 @@ class _LeadFormPageState extends State<LeadFormPage> {
                                       b,
                                       style: TextStyle(
                                         fontSize: 11,
-                                        fontWeight: _brand.text == b ? FontWeight.w700 : FontWeight.w500,
-                                        color: _brand.text == b ? AppColors.brandRed : AppColors.textPrimary,
+                                        fontWeight: _brand.text == b
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        color: _brand.text == b
+                                            ? AppColors.brandRed
+                                            : AppColors.textPrimary,
                                       ),
                                     ),
                                   ),
@@ -259,8 +289,12 @@ class _LeadFormPageState extends State<LeadFormPage> {
                             controller: _issue,
                             maxLines: 2,
                             decoration: const InputDecoration(
-                              labelText: 'Problem / Complaint (e.g. No display)',
-                              prefixIcon: Icon(Icons.report_problem_outlined, size: 20),
+                              labelText:
+                                  'Problem / Complaint (e.g. No display)',
+                              prefixIcon: Icon(
+                                Icons.report_problem_outlined,
+                                size: 20,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 6),
@@ -272,18 +306,28 @@ class _LeadFormPageState extends State<LeadFormPage> {
                             children: [
                               for (final issue in commonTvIssues.take(4))
                                 InkWell(
-                                  onTap: () => setState(() => _issue.text = issue),
+                                  onTap: () =>
+                                      setState(() => _issue.text = issue),
                                   borderRadius: BorderRadius.circular(6),
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 3,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: Colors.blue.shade50,
                                       borderRadius: BorderRadius.circular(6),
-                                      border: Border.all(color: Colors.blue.shade200, width: 0.8),
+                                      border: Border.all(
+                                        color: Colors.blue.shade200,
+                                        width: 0.8,
+                                      ),
                                     ),
                                     child: Text(
                                       issue,
-                                      style: TextStyle(fontSize: 10, color: Colors.blue.shade900),
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: Colors.blue.shade900,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -311,7 +355,8 @@ class _LeadFormPageState extends State<LeadFormPage> {
                                   label: 'Lead Source',
                                   value: _source,
                                   items: stringItems(leadSources),
-                                  onChanged: (v) => setState(() => _source = v ?? _source),
+                                  onChanged: (v) =>
+                                      setState(() => _source = v ?? _source),
                                 ),
                               ),
                               const SizedBox(width: 10),
@@ -320,7 +365,9 @@ class _LeadFormPageState extends State<LeadFormPage> {
                                   label: 'Priority',
                                   value: _priority,
                                   items: stringItems(leadPriorities),
-                                  onChanged: (v) => setState(() => _priority = v ?? _priority),
+                                  onChanged: (v) => setState(
+                                    () => _priority = v ?? _priority,
+                                  ),
                                 ),
                               ),
                             ],
@@ -333,7 +380,8 @@ class _LeadFormPageState extends State<LeadFormPage> {
                                   label: 'Status',
                                   value: _status,
                                   items: stringItems(leadStatuses),
-                                  onChanged: (v) => setState(() => _status = v ?? _status),
+                                  onChanged: (v) =>
+                                      setState(() => _status = v ?? _status),
                                 ),
                               ),
                               const SizedBox(width: 10),
@@ -342,7 +390,10 @@ class _LeadFormPageState extends State<LeadFormPage> {
                                   label: 'Assigned Technician',
                                   value: _assignedTo,
                                   items: [
-                                    const DropdownMenuItem<String?>(value: null, child: Text('Unassigned')),
+                                    const DropdownMenuItem<String?>(
+                                      value: null,
+                                      child: Text('Unassigned'),
+                                    ),
                                     for (final p in _staff)
                                       DropdownMenuItem<String?>(
                                         value: p['id'].toString(),
@@ -352,7 +403,8 @@ class _LeadFormPageState extends State<LeadFormPage> {
                                         ),
                                       ),
                                   ],
-                                  onChanged: (v) => setState(() => _assignedTo = v),
+                                  onChanged: (v) =>
+                                      setState(() => _assignedTo = v),
                                 ),
                               ),
                             ],
@@ -361,7 +413,9 @@ class _LeadFormPageState extends State<LeadFormPage> {
                           OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(
                               foregroundColor: AppColors.brandTeal,
-                              side: const BorderSide(color: AppColors.brandTeal),
+                              side: const BorderSide(
+                                color: AppColors.brandTeal,
+                              ),
                             ),
                             icon: const Icon(Icons.event),
                             label: Text(
@@ -370,7 +424,10 @@ class _LeadFormPageState extends State<LeadFormPage> {
                                   : 'Follow-up: ${fmtDateTime(_nextFollowup)}',
                             ),
                             onPressed: () async {
-                              final d = await pickDateTime(context, initial: _nextFollowup);
+                              final d = await pickDateTime(
+                                context,
+                                initial: _nextFollowup,
+                              );
                               if (d != null) setState(() => _nextFollowup = d);
                             },
                           ),
@@ -379,7 +436,8 @@ class _LeadFormPageState extends State<LeadFormPage> {
                             controller: _notes,
                             maxLines: 3,
                             decoration: const InputDecoration(
-                              labelText: 'Technician Notes (parts, quotation, remarks)',
+                              labelText:
+                                  'Technician Notes (parts, quotation, remarks)',
                             ),
                           ),
                         ],
@@ -394,7 +452,13 @@ class _LeadFormPageState extends State<LeadFormPage> {
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                     onPressed: _save,
-                    child: const Text('Save TV Repair Lead', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                    child: const Text(
+                      'Save TV Repair Lead',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 20),
                 ],

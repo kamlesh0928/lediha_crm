@@ -7,15 +7,15 @@ import 'package:flutter/material.dart';
 /// - Tagline: "Your TV Repair Partner"
 class AppColors {
   // Primary Logo Colors
-  static const Color brandRed = Color(0xFFED3833);       // TV box frame
+  static const Color brandRed = Color(0xFFED3833); // TV box frame
   static const Color brandRedDark = Color(0xFFC62828);
   static const Color brandRedLight = Color(0xFFFFEBEE);
 
-  static const Color brandYellow = Color(0xFFFFB300);    // "LED" gold/amber
+  static const Color brandYellow = Color(0xFFFFB300); // "LED" gold/amber
   static const Color brandYellowDark = Color(0xFFF57F17);
   static const Color brandYellowLight = Color(0xFFFFF8E1);
 
-  static const Color brandTeal = Color(0xFF0D8A7D);      // "iHA" turquoise
+  static const Color brandTeal = Color(0xFF0D8A7D); // "iHA" turquoise
   static const Color brandTealDark = Color(0xFF00695C);
   static const Color brandTealLight = Color(0xFFE0F2F1);
 
@@ -30,14 +30,18 @@ class AppColors {
   static const Color divider = Color(0xFFE2E8F0);
 
   // Status Colors for TV Repairs
-  static const Color statusNew = Color(0xFF0284C7);        // Blue
-  static const Color statusContacted = Color(0xFFF59E0B);  // Amber
-  static const Color statusFollowup = Color(0xFF8B5CF6);   // Violet
-  static const Color statusConverted = Color(0xFF10B981);  // Green (Work Done/Delivered)
-  static const Color statusLost = Color(0xFFEF4444);       // Red
-  static const Color statusHot = Color(0xFFEA580C);        // Deep Orange
-  static const Color statusPending = Color(0xFF3B82F6);    // Blue
-  static const Color statusInProgress = Color(0xFFF97316); // Orange (In Workshop)
+  static const Color statusNew = Color(0xFF0284C7); // Blue
+  static const Color statusContacted = Color(0xFFF59E0B); // Amber
+  static const Color statusFollowup = Color(0xFF8B5CF6); // Violet
+  static const Color statusConverted = Color(
+    0xFF10B981,
+  ); // Green (Work Done/Delivered)
+  static const Color statusLost = Color(0xFFEF4444); // Red
+  static const Color statusHot = Color(0xFFEA580C); // Deep Orange
+  static const Color statusPending = Color(0xFF3B82F6); // Blue
+  static const Color statusInProgress = Color(
+    0xFFF97316,
+  ); // Orange (In Workshop)
 }
 
 class AppTheme {
@@ -95,7 +99,10 @@ class AppTheme {
         filled: true,
         fillColor: Colors.white,
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 12,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
@@ -108,7 +115,10 @@ class AppTheme {
           borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: AppColors.brandRed, width: 1.8),
         ),
-        labelStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+        labelStyle: const TextStyle(
+          color: AppColors.textSecondary,
+          fontSize: 13,
+        ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
@@ -116,7 +126,9 @@ class AppTheme {
           foregroundColor: Colors.white,
           elevation: 1,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
           textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
         ),
       ),
@@ -125,7 +137,9 @@ class AppTheme {
           backgroundColor: AppColors.brandRed,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
           textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
         ),
       ),
@@ -134,7 +148,9 @@ class AppTheme {
           foregroundColor: AppColors.brandRed,
           side: const BorderSide(color: AppColors.brandRed, width: 1.2),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
           textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
         ),
       ),
