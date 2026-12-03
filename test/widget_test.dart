@@ -35,7 +35,10 @@ void main() {
 
   test('endOfToday is after now and on the same day', () {
     final end = endOfToday();
-    expect(end.isAfter(DateTime.now().subtract(const Duration(seconds: 1))), isTrue);
+    expect(
+      end.isAfter(DateTime.now().subtract(const Duration(seconds: 1))),
+      isTrue,
+    );
     expect(sameDay(end, DateTime.now()), isTrue);
   });
 
@@ -44,7 +47,11 @@ void main() {
   });
 
   test('work settings accept valid numbers and ignore bad ones', () {
-    AppSettings.apply({'shift_start_hour': 9, 'late_grace_minutes': 999, 'location_interval_minutes': '2'});
+    AppSettings.apply({
+      'shift_start_hour': 9,
+      'late_grace_minutes': 999,
+      'location_interval_minutes': '2',
+    });
     expect(AppSettings.shiftHour, 9);
     expect(AppSettings.graceMinutes, isNot(999));
     expect(AppSettings.locationMinutes, 2);
@@ -59,4 +66,3 @@ void main() {
     expect(g.copyWith(source: null).extraCount, 0);
   });
 }
-
