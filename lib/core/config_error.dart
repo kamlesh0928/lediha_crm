@@ -30,12 +30,20 @@ class ConfigErrorApp extends StatelessWidget {
                       Image.asset(
                         'assets/images/logo.png',
                         height: 50,
-                        errorBuilder: (_, _, _) => const Icon(Icons.tv, size: 48, color: AppColors.brandRed),
+                        errorBuilder: (_, _, _) => const Icon(
+                          Icons.tv,
+                          size: 48,
+                          color: AppColors.brandRed,
+                        ),
                       ),
                       const SizedBox(height: 6),
                       const Text(
                         'Your tv Repair Partner',
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.textSecondary),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ],
                   ),
@@ -43,7 +51,11 @@ class ConfigErrorApp extends StatelessWidget {
                 const SizedBox(height: 20),
                 const Text(
                   'The app cannot connect to Supabase backend yet.',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Container(
@@ -63,12 +75,19 @@ class ConfigErrorApp extends StatelessWidget {
                     '   }\n'
                     '3. Restart the app (full restart required).\n\n'
                     'Note: Use the PUBLISHABLE key, never the secret key.',
-                    style: TextStyle(fontSize: 13, height: 1.5, fontFamily: 'monospace'),
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.5,
+                      fontFamily: 'monospace',
+                    ),
                   ),
                 ),
                 if (details != null) ...[
                   const SizedBox(height: 16),
-                  const Text('What went wrong:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                  const Text(
+                    'What went wrong:',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                  ),
                   const SizedBox(height: 4),
                   Container(
                     padding: const EdgeInsets.all(10),
@@ -77,7 +96,13 @@ class ConfigErrorApp extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: Colors.red.shade200),
                     ),
-                    child: SelectableText(details!, style: TextStyle(fontSize: 12, color: Colors.red.shade900)),
+                    child: SelectableText(
+                      details!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.red.shade900,
+                      ),
+                    ),
                   ),
                 ],
               ],

@@ -18,7 +18,8 @@ class PushService {
   /// Called once after sign-in. Asks for the notification permission (with our explanation) only
   /// the first time; afterwards the user can change it under More > App permissions.
   Future<void> start(BuildContext context) async {
-    if (await Permissions.state(AppPermission.notifications) != PermState.granted) {
+    if (await Permissions.state(AppPermission.notifications) !=
+        PermState.granted) {
       if (await Store.getMeta('notif_asked') == '1') return; // do not nag
       await Store.setMeta('notif_asked', '1');
       if (!context.mounted) return;
@@ -40,7 +41,9 @@ class PushService {
         _listening = true;
         fm.onTokenRefresh.listen(_upload);
         // App open: refresh data right away so the bell and lists update.
-        FirebaseMessaging.onMessage.listen((_) => SyncService.instance.syncSoon());
+        FirebaseMessaging.onMessage.listen(
+          (_) => SyncService.instance.syncSoon(),
+        );
       }
     } catch (e) {
       debugPrint('Push not available: $e');
@@ -49,10 +52,13 @@ class PushService {
 
   Future<void> _upload(String token) async {
     try {
-      await Supabase.instance.client.rpc('register_device_token', params: {
-        'p_token': token,
-        'p_platform': Platform.isIOS ? 'ios' : 'android',
-      });
+      await Supabase.instance.client.rpc(
+        'register_device_token',
+        params: {
+          'p_token': token,
+          'p_platform': Platform.isIOS ? 'ios' : 'android',
+        },
+      );
     } catch (e) {
       debugPrint('Could not save push token (will retry next start): $e');
     }
@@ -69,7 +75,10 @@ class PushService {
     if (Firebase.apps.isEmpty) return;
     final token = await FirebaseMessaging.instance.getToken();
     if (token != null) {
-      await Supabase.instance.client.rpc('unregister_device_token', params: {'p_token': token});
+      await Supabase.instance.client.rpc(
+        'unregister_device_token',
+        params: {'p_token': token},
+      );
     }
   }
 }

@@ -38,12 +38,16 @@ String normPhone(String? p) {
 
 double toNum(dynamic v) => v == null ? 0 : (double.tryParse(v.toString()) ?? 0);
 
-String money(num v) =>
-    NumberFormat.currency(locale: 'en_IN', symbol: '\u20B9', decimalDigits: 0).format(v);
+String money(num v) => NumberFormat.currency(
+  locale: 'en_IN',
+  symbol: '\u20B9',
+  decimalDigits: 0,
+).format(v);
 
 String nowIso() => DateTime.now().toUtc().toIso8601String();
 
-bool sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
+bool sameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
 
 DateTime endOfToday() {
   final n = DateTime.now();

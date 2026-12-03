@@ -47,7 +47,10 @@ class AppAuth extends ChangeNotifier {
   }
 
   Future<void> login(String email, String password) async {
-    final res = await _sb.auth.signInWithPassword(email: email.trim(), password: password);
+    final res = await _sb.auth.signInWithPassword(
+      email: email.trim(),
+      password: password,
+    );
     final user = res.user;
     if (user == null) throw 'Login failed. Please try again.';
     final owner = await Store.getMeta('owner');

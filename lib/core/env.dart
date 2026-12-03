@@ -15,7 +15,9 @@ import 'package:flutter/services.dart' show rootBundle;
 /// NEVER put the secret key (sb_secret_...) or the old service_role key here.
 class Env {
   static const _urlDefine = String.fromEnvironment('SUPABASE_URL');
-  static const _publishableDefine = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+  static const _publishableDefine = String.fromEnvironment(
+    'SUPABASE_PUBLISHABLE_KEY',
+  );
   // Old name, still accepted so existing files keep working.
   static const _legacyDefine = String.fromEnvironment('SUPABASE_ANON_KEY');
 
@@ -30,14 +32,16 @@ class Env {
   static Future<void> load() async {
     _problem = '';
     _url = _urlDefine.trim();
-    _key = (_publishableDefine.isNotEmpty ? _publishableDefine : _legacyDefine).trim();
+    _key = (_publishableDefine.isNotEmpty ? _publishableDefine : _legacyDefine)
+        .trim();
     if (_url.isNotEmpty && _key.isNotEmpty) return;
 
     String raw;
     try {
       raw = await rootBundle.loadString('assets/config/env.json');
     } catch (_) {
-      _problem = 'assets/config/env.json is NOT inside this build of the app.\n'
+      _problem =
+          'assets/config/env.json is NOT inside this build of the app.\n'
           '- Check the exact name: it must be env.json, not env.json.txt '
           '(Windows hides extensions by default).\n'
           '- Check the folder: <project>/assets/config/env.json (not the project root, not lib/).\n'
@@ -63,24 +67,31 @@ class Env {
       final data = Map<String, dynamic>.from(decoded);
       if (_url.isEmpty) _url = (data['SUPABASE_URL'] ?? '').toString().trim();
       if (_key.isEmpty) {
-        _key = (data['SUPABASE_PUBLISHABLE_KEY'] ?? data['SUPABASE_ANON_KEY'] ?? '')
-            .toString()
-            .trim();
+        _key =
+            (data['SUPABASE_PUBLISHABLE_KEY'] ??
+                    data['SUPABASE_ANON_KEY'] ??
+                    '')
+                .toString()
+                .trim();
       }
     } catch (e) {
-      _problem = 'env.json was found but is not valid JSON ($e).\n'
+      _problem =
+          'env.json was found but is not valid JSON ($e).\n'
           'Check for a missing/extra comma or a missing quote.';
       return;
     }
 
     if (_url.isEmpty) {
-      _problem = 'env.json has no SUPABASE_URL (key name must be exactly SUPABASE_URL).';
+      _problem =
+          'env.json has no SUPABASE_URL (key name must be exactly SUPABASE_URL).';
     } else if (!_url.startsWith('https://')) {
-      _problem = 'SUPABASE_URL must start with https:// (got "${_url.length > 40 ? _url.substring(0, 40) : _url}").';
+      _problem =
+          'SUPABASE_URL must start with https:// (got "${_url.length > 40 ? _url.substring(0, 40) : _url}").';
     } else if (_url.contains('YOUR-PROJECT') || _url.contains('xxxx')) {
       _problem = 'SUPABASE_URL is still the example value.';
     } else if (_key.isEmpty) {
-      _problem = 'env.json has no SUPABASE_PUBLISHABLE_KEY (key name must be exactly that).';
+      _problem =
+          'env.json has no SUPABASE_PUBLISHABLE_KEY (key name must be exactly that).';
     }
   }
 
@@ -88,7 +99,8 @@ class Env {
   static String get supabasePublishableKey => _key;
 
   /// True when a Supabase URL and a publishable key are available.
-  static bool get isConfigured => _url.startsWith('https://') && _key.isNotEmpty;
+  static bool get isConfigured =>
+      _url.startsWith('https://') && _key.isNotEmpty;
 
   /// True when someone pasted a secret key into the app by mistake.
   static bool get looksLikeSecretKey =>

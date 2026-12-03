@@ -17,8 +17,16 @@ class SyncService {
   /// Tables copied to every phone (RLS decides which rows each person receives).
   /// location_pings is upload-only on purpose: it is large and the admin map reads it online.
   static const entities = [
-    'profiles', 'leads', 'followups', 'tasks', 'attendance',
-    'messages', 'finance_entries', 'notifications', 'activity', 'app_settings',
+    'profiles',
+    'leads',
+    'followups',
+    'tasks',
+    'attendance',
+    'messages',
+    'finance_entries',
+    'notifications',
+    'activity',
+    'app_settings',
   ];
 
   /// Columns the database fills in itself - never sent back.
@@ -56,7 +64,13 @@ class SyncService {
     try {
       _channel?.unsubscribe();
       RealtimeChannel ch = _sb.channel('lediha-live');
-      for (final t in ['messages', 'notifications', 'leads', 'tasks', 'followups']) {
+      for (final t in [
+        'messages',
+        'notifications',
+        'leads',
+        'tasks',
+        'followups',
+      ]) {
         ch = ch.onPostgresChanges(
           event: PostgresChangeEvent.all,
           schema: 'public',
@@ -77,7 +91,10 @@ class SyncService {
               schema: 'public',
               table: 'location_requests',
               filter: PostgresChangeFilter(
-                  type: PostgresChangeFilterType.eq, column: 'user_id', value: uid),
+                type: PostgresChangeFilterType.eq,
+                column: 'user_id',
+                value: uid,
+              ),
               callback: (_) => LocationService.respondToRequest(),
             )
             .subscribe();
@@ -86,7 +103,8 @@ class SyncService {
   }
 
   Future<void> syncAll() async {
-    if (_busy || _sb.auth.currentSession == null || !AppAuth.instance.loggedIn) return;
+    if (_busy || _sb.auth.currentSession == null || !AppAuth.instance.loggedIn)
+      return;
     _busy = true;
     status.value = 'Syncing...';
     try {
@@ -133,7 +151,11 @@ class SyncService {
 
   /// New rows use INSERT, changes to existing rows use UPDATE. (An "upsert" would need an INSERT
   /// permission even for plain edits, which employees must not have for leads and tasks.)
-  Future<void> _send(String entity, String op, Map<String, dynamic> payload) async {
+  Future<void> _send(
+    String entity,
+    String op,
+    Map<String, dynamic> payload,
+  ) async {
     if (op == 'upsert') {
       await _sb.from(entity).upsert(payload);
       return;
@@ -143,13 +165,19 @@ class SyncService {
         await _sb.from(entity).insert(payload);
         return;
       } on PostgrestException catch (e) {
-        if (e.code != '23505') rethrow; // 23505 = already uploaded earlier; continue as an update
+        if (e.code != '23505')
+          rethrow; // 23505 = already uploaded earlier; continue as an update
       }
     }
-    final rows = await _sb.from(entity).update(payload).eq('id', payload['id']).select('id');
+    final rows = await _sb
+        .from(entity)
+        .update(payload)
+        .eq('id', payload['id'])
+        .select('id');
     if (rows.isEmpty) {
       throw PostgrestException(
-        message: 'Not saved: the record is missing or you no longer have permission '
+        message:
+            'Not saved: the record is missing or you no longer have permission '
             '(for example it was reassigned).',
         code: 'LEDIHA_NOT_SAVED',
       );
@@ -168,13 +196,17 @@ class SyncService {
       while (true) {
         final c = cursor;
         final rows = c == null
-            ? await _sb.from(e).select().order('updated_at', ascending: true).limit(500)
+            ? await _sb
+                  .from(e)
+                  .select()
+                  .order('updated_at', ascending: true)
+                  .limit(500)
             : await _sb
-                .from(e)
-                .select()
-                .gt('updated_at', c)
-                .order('updated_at', ascending: true)
-                .limit(500);
+                  .from(e)
+                  .select()
+                  .gt('updated_at', c)
+                  .order('updated_at', ascending: true)
+                  .limit(500);
         if (rows.isEmpty) break;
         await Store.merge(e, rows);
         lastSeen = rows.last['updated_at'].toString();
@@ -183,12 +215,17 @@ class SyncService {
       }
       if (lastSeen != null) {
         // Small overlap so a row committed late is never missed.
-        final back = DateTime.parse(lastSeen).subtract(const Duration(seconds: 5));
+        final back = DateTime.parse(
+          lastSeen,
+        ).subtract(const Duration(seconds: 5));
         await Store.setMeta('cursor_$e', back.toUtc().toIso8601String());
       }
     } on PostgrestException catch (err) {
       // A table from a newer database migration that has not been run yet: skip it, keep the rest working.
-      final missing = err.code == '42P01' || err.code == 'PGRST205' || err.message.contains('does not exist');
+      final missing =
+          err.code == '42P01' ||
+          err.code == 'PGRST205' ||
+          err.message.contains('does not exist');
       if (!missing) rethrow;
       debugPrint('Skipping $e: ${err.message}');
     }
@@ -197,11 +234,15 @@ class SyncService {
   /// Tells the office this phone is alive (shown on the admin location screen). At most every 2 minutes.
   Future<void> _touchPresence() async {
     final now = DateTime.now();
-    if (_lastPresence != null && now.difference(_lastPresence!) < const Duration(minutes: 2)) return;
+    if (_lastPresence != null &&
+        now.difference(_lastPresence!) < const Duration(minutes: 2))
+      return;
     _lastPresence = now;
     try {
       await _sb.rpc('touch_presence');
-    } catch (_) {/* migration not run yet, or offline */}
+    } catch (_) {
+      /* migration not run yet, or offline */
+    }
   }
 
   /// Employees: drop local copies of records they can no longer see (reassigned leads, tasks...).
@@ -209,12 +250,18 @@ class SyncService {
   Future<void> _reconcile() async {
     if (AppAuth.instance.isAdmin) return;
     final last = DateTime.tryParse(await Store.getMeta('last_reconcile') ?? '');
-    if (last != null && DateTime.now().difference(last) < const Duration(minutes: 10)) return;
+    if (last != null &&
+        DateTime.now().difference(last) < const Duration(minutes: 10))
+      return;
     for (final e in ['leads', 'followups', 'tasks']) {
       final ids = <String>{};
       var from = 0;
       while (true) {
-        final rows = await _sb.from(e).select('id').order('id').range(from, from + 999);
+        final rows = await _sb
+            .from(e)
+            .select('id')
+            .order('id')
+            .range(from, from + 999);
         ids.addAll(rows.map((r) => r['id'].toString()));
         if (rows.length < 1000) break;
         from += 1000;

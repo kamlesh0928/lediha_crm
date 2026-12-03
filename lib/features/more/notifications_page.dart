@@ -18,11 +18,19 @@ class NotificationsPage extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () async {
-              for (final n in (await Q.notifications()).where((n) => n['read_at'] == null)) {
+              for (final n in (await Q.notifications()).where(
+                (n) => n['read_at'] == null,
+              )) {
                 await Store.put('notifications', {...n, 'read_at': nowIso()});
               }
             },
-            child: const Text('Mark all read', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+            child: const Text(
+              'Mark all read',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
         ],
       ),
@@ -31,10 +39,20 @@ class NotificationsPage extends StatelessWidget {
         builder: (context, d) {
           final list = d['n'] as List<Rec>;
           // Tasks that are overdue or due within the hour are shown first (worked out on the phone).
-          final alerts = (d['t'] as List<Rec>).where((t) => isOverdue(t) || isDueSoon(t)).toList()
-            ..sort((a, b) => (a['due_at'] ?? '').toString().compareTo((b['due_at'] ?? '').toString()));
+          final alerts =
+              (d['t'] as List<Rec>)
+                  .where((t) => isOverdue(t) || isDueSoon(t))
+                  .toList()
+                ..sort(
+                  (a, b) => (a['due_at'] ?? '').toString().compareTo(
+                    (b['due_at'] ?? '').toString(),
+                  ),
+                );
           if (list.isEmpty && alerts.isEmpty) {
-            return const EmptyState('No notifications yet.', icon: Icons.notifications_none);
+            return const EmptyState(
+              'No notifications yet.',
+              icon: Icons.notifications_none,
+            );
           }
           return ListView.builder(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -43,7 +61,9 @@ class NotificationsPage extends StatelessWidget {
               if (i < alerts.length) {
                 final t = alerts[i];
                 final late = isOverdue(t);
-                final color = late ? AppColors.brandRedDark : AppColors.statusContacted;
+                final color = late
+                    ? AppColors.brandRedDark
+                    : AppColors.statusContacted;
                 return Card(
                   color: color.withAlpha(14),
                   shape: RoundedRectangleBorder(
@@ -53,17 +73,31 @@ class NotificationsPage extends StatelessWidget {
                   child: ListTile(
                     leading: CircleAvatar(
                       backgroundColor: color.withAlpha(24),
-                      child: Icon(late ? Icons.alarm_off : Icons.alarm, color: color, size: 20),
+                      child: Icon(
+                        late ? Icons.alarm_off : Icons.alarm,
+                        color: color,
+                        size: 20,
+                      ),
                     ),
                     title: Text(
-                      late ? 'Overdue: ${str(t['title']) ?? ''}' : 'Due soon: ${str(t['title']) ?? ''}',
+                      late
+                          ? 'Overdue: ${str(t['title']) ?? ''}'
+                          : 'Due soon: ${str(t['title']) ?? ''}',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
+                      ),
                     ),
-                    subtitle: Text('Due ${fmtDateTime(t['due_at'])}', style: const TextStyle(fontSize: 12)),
-                    onTap: () =>
-                        Navigator.push(context, MaterialPageRoute(builder: (_) => const TasksPage())),
+                    subtitle: Text(
+                      'Due ${fmtDateTime(t['due_at'])}',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const TasksPage()),
+                    ),
                   ),
                 );
               }
@@ -74,13 +108,17 @@ class NotificationsPage extends StatelessWidget {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                   side: BorderSide(
-                    color: unread ? AppColors.brandRed.withAlpha(80) : AppColors.divider,
+                    color: unread
+                        ? AppColors.brandRed.withAlpha(80)
+                        : AppColors.divider,
                     width: unread ? 1.2 : 0.8,
                   ),
                 ),
                 child: ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: unread ? AppColors.brandRed.withAlpha(20) : Colors.grey.shade100,
+                    backgroundColor: unread
+                        ? AppColors.brandRed.withAlpha(20)
+                        : Colors.grey.shade100,
                     child: Icon(
                       n['kind'] == 'task_assigned' ? Icons.task_alt : Icons.tv,
                       color: unread ? AppColors.brandRed : Colors.grey.shade600,
@@ -89,7 +127,10 @@ class NotificationsPage extends StatelessWidget {
                   ),
                   title: Text(
                     str(n['title']) ?? '',
-                    style: TextStyle(fontWeight: unread ? FontWeight.w800 : FontWeight.w600, fontSize: 14),
+                    style: TextStyle(
+                      fontWeight: unread ? FontWeight.w800 : FontWeight.w600,
+                      fontSize: 14,
+                    ),
                   ),
                   subtitle: Text(
                     '${str(n['body']) ?? ''}\n${fmtDateTime(n['created_at'])}',
@@ -107,14 +148,21 @@ class NotificationsPage extends StatelessWidget {
                         )
                       : null,
                   onTap: () {
-                    if (unread) Store.put('notifications', {...n, 'read_at': nowIso()});
+                    if (unread)
+                      Store.put('notifications', {...n, 'read_at': nowIso()});
                     if (n['ref_table'] == 'leads' && n['ref_id'] != null) {
                       Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (_) => LeadDetailPage(leadId: n['ref_id'].toString())),
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              LeadDetailPage(leadId: n['ref_id'].toString()),
+                        ),
                       );
                     } else if (n['ref_table'] == 'tasks') {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => const TasksPage()));
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const TasksPage()),
+                      );
                     }
                   },
                 ),

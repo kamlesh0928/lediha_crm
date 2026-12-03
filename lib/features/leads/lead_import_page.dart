@@ -17,8 +17,23 @@ const _maxRows = 1000;
 
 /// Column names we recognise (lower-case). The first matching column wins.
 const _aliases = <String, List<String>>{
-  'customer_name': ['customer_name', 'customer name', 'name', 'full name', 'full_name', 'client'],
-  'phone': ['phone', 'mobile', 'mobile number', 'phone number', 'contact', 'contact number', 'whatsapp'],
+  'customer_name': [
+    'customer_name',
+    'customer name',
+    'name',
+    'full name',
+    'full_name',
+    'client',
+  ],
+  'phone': [
+    'phone',
+    'mobile',
+    'mobile number',
+    'phone number',
+    'contact',
+    'contact number',
+    'whatsapp',
+  ],
   'email': ['email', 'e-mail', 'email id'],
   'area': ['area', 'city', 'location', 'address', 'pincode'],
   'tv_brand': ['tv_brand', 'tv brand', 'brand', 'make'],
@@ -29,7 +44,8 @@ const _aliases = <String, List<String>>{
   'priority': ['priority'],
 };
 
-const _sampleCsv = 'name,phone,email,area,tv_brand,tv_model,issue,notes,priority\n'
+const _sampleCsv =
+    'name,phone,email,area,tv_brand,tv_model,issue,notes,priority\n'
     'Ramesh Patil,9876543210,ramesh@example.com,Pune,Samsung,UA43T5350,No display,Prefers evening calls,hot\n'
     'Sunita Shah,9123456780,,Pimpri,LG,43UM7290,Sound problem,,medium\n';
 
@@ -69,9 +85,13 @@ class _LeadImportPageState extends State<LeadImportPage> {
 
   Future<void> _shareSample() async {
     final dir = await getTemporaryDirectory();
-    final f = File('${dir.path}${Platform.pathSeparator}lediha_leads_sample.csv');
+    final f = File(
+      '${dir.path}${Platform.pathSeparator}lediha_leads_sample.csv',
+    );
     await f.writeAsString(_sampleCsv);
-    await Share.shareXFiles([XFile(f.path)], subject: 'LEDiHA sample leads file');
+    await Share.shareXFiles([
+      XFile(f.path),
+    ], subject: 'LEDiHA sample leads file');
   }
 
   Future<void> _pick() async {
@@ -81,8 +101,11 @@ class _LeadImportPageState extends State<LeadImportPage> {
     });
     try {
       // The phone's own file picker: the app never gets access to other files.
-      final res = await FilePicker.platform
-          .pickFiles(type: FileType.custom, allowedExtensions: const ['csv', 'txt'], withData: true);
+      final res = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['csv', 'txt'],
+        withData: true,
+      );
       if (res != null && res.files.isNotEmpty) {
         final f = res.files.first;
         final bytes = f.bytes ?? await File(f.path!).readAsBytes();
@@ -110,28 +133,38 @@ class _LeadImportPageState extends State<LeadImportPage> {
         delim = d;
       }
     }
-    final table = CsvToListConverter(fieldDelimiter: delim, eol: '\n', shouldParseNumbers: false)
-        .convert(text);
+    final table = CsvToListConverter(
+      fieldDelimiter: delim,
+      eol: '\n',
+      shouldParseNumbers: false,
+    ).convert(text);
     _rows = [];
     _fileName = name;
     if (table.length < 2) {
-      _problem = 'The file has no data rows. The first row must contain the column names.';
+      _problem =
+          'The file has no data rows. The first row must contain the column names.';
       return;
     }
-    final header = table.first.map((h) => h.toString().trim().toLowerCase()).toList();
+    final header = table.first
+        .map((h) => h.toString().trim().toLowerCase())
+        .toList();
     final index = <String, int>{};
     _aliases.forEach((field, names) {
       for (var i = 0; i < header.length; i++) {
-        if (names.contains(header[i]) && !index.containsKey(field)) index[field] = i;
+        if (names.contains(header[i]) && !index.containsKey(field))
+          index[field] = i;
       }
     });
     if (!index.containsKey('customer_name') || !index.containsKey('phone')) {
-      _problem = 'Column names not recognised. The first row needs at least "name" and "phone". '
+      _problem =
+          'Column names not recognised. The first row needs at least "name" and "phone". '
           'Use "Get sample file" to see the format.';
       return;
     }
 
-    final existing = {for (final l in await Q.leads()) normPhone(str(l['phone']))};
+    final existing = {
+      for (final l in await Q.leads()) normPhone(str(l['phone'])),
+    };
     final seen = <String>{};
     final rows = <_ImportRow>[];
     for (var i = 1; i < table.length && rows.length < _maxRows; i++) {
@@ -142,12 +175,15 @@ class _LeadImportPageState extends State<LeadImportPage> {
         return (k == null || k >= r.length) ? '' : r[k].toString().trim();
       }
 
-      final row = _ImportRow(i + 1, {for (final f in _aliases.keys) f: cell(f)});
+      final row = _ImportRow(i + 1, {
+        for (final f in _aliases.keys) f: cell(f),
+      });
       final phone = row.values['phone']!;
       if (row.values['customer_name']!.isEmpty) {
         row.error = 'Name is empty';
       } else if (phone.contains(RegExp(r'[eE]\+'))) {
-        row.error = 'Phone is in scientific format (format that column as Text in Excel)';
+        row.error =
+            'Phone is in scientific format (format that column as Text in Excel)';
       } else if (normPhone(phone).length < 10) {
         row.error = 'Phone needs 10 digits';
       } else {
@@ -158,7 +194,8 @@ class _LeadImportPageState extends State<LeadImportPage> {
     }
     _rows = rows;
     if (table.length - 1 > _maxRows) {
-      _problem = 'Only the first $_maxRows rows are read. Split bigger files into parts.';
+      _problem =
+          'Only the first $_maxRows rows are read. Split bigger files into parts.';
     }
   }
 
@@ -186,7 +223,8 @@ class _LeadImportPageState extends State<LeadImportPage> {
         'issue': nz(v['issue']),
         'notes': nz(v['notes']),
         'source': leadSources.contains(src) ? src : 'csv',
-        'campaign': 'CSV import', // the server sends no alert for each imported lead
+        'campaign':
+            'CSV import', // the server sends no alert for each imported lead
         'status': 'new',
         'priority': leadPriorities.contains(pr) ? pr : 'medium',
         'assigned_to': _assignTo,
@@ -197,7 +235,10 @@ class _LeadImportPageState extends State<LeadImportPage> {
     }
     await Store.putMany('leads', data);
     if (!mounted) return;
-    toast(context, 'Imported ${data.length} leads. They upload in the background.');
+    toast(
+      context,
+      'Imported ${data.length} leads. They upload in the background.',
+    );
     Navigator.pop(context);
   }
 
@@ -219,62 +260,98 @@ class _LeadImportPageState extends State<LeadImportPage> {
                 ),
               ),
             ),
-      body: ListView(padding: const EdgeInsets.all(12), children: [
-        const Text('Choose a CSV file saved from Excel or Google Sheets. The first row must be the '
+      body: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          const Text(
+            'Choose a CSV file saved from Excel or Google Sheets. The first row must be the '
             'column names; "name" and "phone" are required. Other columns: email, area, tv_brand, '
-            'tv_model, issue, notes, source, priority.'),
-        const SizedBox(height: 10),
-        Wrap(spacing: 8, children: [
-          FilledButton.icon(
-              onPressed: _busy ? null : _pick,
-              icon: const Icon(Icons.upload_file),
-              label: const Text('Choose CSV file')),
-          OutlinedButton.icon(
-              onPressed: _shareSample,
-              icon: const Icon(Icons.download),
-              label: const Text('Get sample file')),
-        ]),
-        if (_busy) const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator()),
-        if (_problem != null)
-          Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(_problem!, style: const TextStyle(color: Colors.red))),
-        if (_rows.isNotEmpty) ...[
-          SectionTitle('${_fileName ?? ''}: $ok new, $dup duplicate, $bad with problems'),
-          dropdown<String?>(
-            label: 'Assign all imported leads to',
-            value: _assignTo,
-            items: [
-              const DropdownMenuItem<String?>(value: null, child: Text('Nobody (assign later)')),
-              for (final p in _staff)
-                DropdownMenuItem<String?>(
-                    value: p['id'].toString(), child: Text(str(p['full_name']) ?? '')),
-            ],
-            onChanged: (v) => setState(() => _assignTo = v),
+            'tv_model, issue, notes, source, priority.',
           ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Also import duplicates'),
-            subtitle: const Text('Duplicate = phone number already in the app or repeated in the file'),
-            value: _importDuplicates,
-            onChanged: (v) => setState(() => _importDuplicates = v),
-          ),
-          for (final r in _rows.take(100))
-            ListTile(
-              dense: true,
-              leading: Icon(
-                r.ok ? (r.duplicate ? Icons.content_copy : Icons.check_circle) : Icons.error,
-                color: r.ok ? (r.duplicate ? Colors.orange : Colors.green) : Colors.red,
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            children: [
+              FilledButton.icon(
+                onPressed: _busy ? null : _pick,
+                icon: const Icon(Icons.upload_file),
+                label: const Text('Choose CSV file'),
               ),
-              title: Text('${r.values['customer_name']}  ${r.values['phone']}'),
-              subtitle: Text('Row ${r.line}${r.error != null ? ': ${r.error}' : (r.duplicate ? ': duplicate' : '')}'),
+              OutlinedButton.icon(
+                onPressed: _shareSample,
+                icon: const Icon(Icons.download),
+                label: const Text('Get sample file'),
+              ),
+            ],
+          ),
+          if (_busy)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: LinearProgressIndicator(),
             ),
-          if (_rows.length > 100)
+          if (_problem != null)
             Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(_problem!, style: const TextStyle(color: Colors.red)),
+            ),
+          if (_rows.isNotEmpty) ...[
+            SectionTitle(
+              '${_fileName ?? ''}: $ok new, $dup duplicate, $bad with problems',
+            ),
+            dropdown<String?>(
+              label: 'Assign all imported leads to',
+              value: _assignTo,
+              items: [
+                const DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('Nobody (assign later)'),
+                ),
+                for (final p in _staff)
+                  DropdownMenuItem<String?>(
+                    value: p['id'].toString(),
+                    child: Text(str(p['full_name']) ?? ''),
+                  ),
+              ],
+              onChanged: (v) => setState(() => _assignTo = v),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Also import duplicates'),
+              subtitle: const Text(
+                'Duplicate = phone number already in the app or repeated in the file',
+              ),
+              value: _importDuplicates,
+              onChanged: (v) => setState(() => _importDuplicates = v),
+            ),
+            for (final r in _rows.take(100))
+              ListTile(
+                dense: true,
+                leading: Icon(
+                  r.ok
+                      ? (r.duplicate ? Icons.content_copy : Icons.check_circle)
+                      : Icons.error,
+                  color: r.ok
+                      ? (r.duplicate ? Colors.orange : Colors.green)
+                      : Colors.red,
+                ),
+                title: Text(
+                  '${r.values['customer_name']}  ${r.values['phone']}',
+                ),
+                subtitle: Text(
+                  'Row ${r.line}${r.error != null ? ': ${r.error}' : (r.duplicate ? ': duplicate' : '')}',
+                ),
+              ),
+            if (_rows.length > 100)
+              Padding(
                 padding: const EdgeInsets.all(8),
-                child: Text('...and ${_rows.length - 100} more rows', style: const TextStyle(color: Colors.grey))),
+                child: Text(
+                  '...and ${_rows.length - 100} more rows',
+                  style: const TextStyle(color: Colors.grey),
+                ),
+              ),
+          ],
         ],
-      ]),
+      ),
     );
   }
 }

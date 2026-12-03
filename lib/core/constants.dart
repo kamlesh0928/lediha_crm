@@ -1,11 +1,25 @@
 const leadStatuses = ['new', 'contacted', 'follow_up', 'converted', 'lost'];
 const leadPriorities = ['low', 'medium', 'high', 'hot'];
 const leadSources = [
-  'manual', 'facebook', 'instagram', 'whatsapp', 'messenger', 'walk_in', 'call', 'csv'
+  'manual',
+  'facebook',
+  'instagram',
+  'whatsapp',
+  'messenger',
+  'walk_in',
+  'call',
+  'csv',
 ];
 
 /// The follow-up lists for the TV repair business.
-const followupKinds = ['hot_lead', 'pickup', 'work_pending', 'work_done', 'delivery', 'general'];
+const followupKinds = [
+  'hot_lead',
+  'pickup',
+  'work_pending',
+  'work_done',
+  'delivery',
+  'general',
+];
 const followupKindLabels = {
   'hot_lead': 'Hot lead',
   'pickup': "Today's pickup",
@@ -83,7 +97,15 @@ const commonTvIssues = [
 
 /// TV screen sizes
 const commonScreenSizes = [
-  '24"', '32"', '40"', '43"', '48"', '50"', '55"', '65"', '75"+',
+  '24"',
+  '32"',
+  '40"',
+  '43"',
+  '48"',
+  '50"',
+  '55"',
+  '65"',
+  '75"+',
 ];
 
 /// Attendance rules

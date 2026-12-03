@@ -90,16 +90,16 @@ class _LiveState<T> extends State<Live<T>> {
 }
 
 Color statusColor(String? s) => switch (s?.toLowerCase()) {
-      'new' => AppColors.statusNew,
-      'contacted' => AppColors.statusContacted,
-      'follow_up' => AppColors.statusFollowup,
-      'converted' || 'completed' || 'done' => AppColors.statusConverted,
-      'lost' => AppColors.statusLost,
-      'in_progress' => AppColors.statusInProgress,
-      'reopened' => AppColors.statusHot,
-      'hot' => AppColors.brandRed,
-      _ => Colors.grey.shade600,
-    };
+  'new' => AppColors.statusNew,
+  'contacted' => AppColors.statusContacted,
+  'follow_up' => AppColors.statusFollowup,
+  'converted' || 'completed' || 'done' => AppColors.statusConverted,
+  'lost' => AppColors.statusLost,
+  'in_progress' => AppColors.statusInProgress,
+  'reopened' => AppColors.statusHot,
+  'hot' => AppColors.brandRed,
+  _ => Colors.grey.shade600,
+};
 
 class Pill extends StatelessWidget {
   const Pill(this.text, {super.key, this.color = Colors.grey, this.icon});
@@ -109,35 +109,35 @@ class Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
-        decoration: BoxDecoration(
-          color: color.withAlpha(24),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: color.withAlpha(90), width: 0.9),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 11, color: color),
-              const SizedBox(width: 4),
-            ],
-            Flexible(
-              child: Text(
-                text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: color,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.2,
-                ),
-              ),
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+    decoration: BoxDecoration(
+      color: color.withAlpha(24),
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: color.withAlpha(90), width: 0.9),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 11, color: color),
+          const SizedBox(width: 4),
+        ],
+        Flexible(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11,
+              color: color,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.2,
             ),
-          ],
+          ),
         ),
-      );
+      ],
+    ),
+  );
 }
 
 /// TV Brand and Model badge
@@ -160,7 +160,10 @@ class TvBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.brandTeal.withAlpha(20),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: AppColors.brandTeal.withAlpha(80), width: 0.8),
+        border: Border.all(
+          color: AppColors.brandTeal.withAlpha(80),
+          width: 0.8,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -253,30 +256,41 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon ?? Icons.tv_off_outlined, size: 48, color: Colors.grey.shade400),
-              const SizedBox(height: 12),
-              Text(
-                text,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.grey.shade600,
-                  fontSize: 13,
-                  height: 1.4,
-                ),
-              ),
-            ],
+    child: Padding(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon ?? Icons.tv_off_outlined,
+            size: 48,
+            color: Colors.grey.shade400,
           ),
-        ),
-      );
+          const SizedBox(height: 12),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Colors.grey.shade600,
+              fontSize: 13,
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class Kpi extends StatelessWidget {
-  const Kpi(this.title, this.value, {super.key, this.color, this.onTap, this.icon});
+  const Kpi(
+    this.title,
+    this.value, {
+    super.key,
+    this.color,
+    this.onTap,
+    this.icon,
+  });
   final String title;
   final String value;
   final Color? color;
@@ -293,7 +307,9 @@ class Kpi extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Container(
-          decoration: BoxDecoration(border: Border(left: BorderSide(color: c, width: 4))),
+          decoration: BoxDecoration(
+            border: Border(left: BorderSide(color: c, width: 4)),
+          ),
           padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -308,7 +324,11 @@ class Kpi extends StatelessWidget {
                       child: Text(
                         value,
                         maxLines: 1,
-                        style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: c),
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          color: c,
+                        ),
                       ),
                     ),
                   ),
@@ -316,7 +336,10 @@ class Kpi extends StatelessWidget {
                     const SizedBox(width: 6),
                     Container(
                       padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(color: c.withAlpha(20), shape: BoxShape.circle),
+                      decoration: BoxDecoration(
+                        color: c.withAlpha(20),
+                        shape: BoxShape.circle,
+                      ),
                       child: Icon(icon, size: 16, color: c),
                     ),
                   ],
@@ -349,35 +372,35 @@ class SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
-        child: Row(
-          children: [
-            Container(
-              width: 3.5,
-              height: 16,
-              decoration: BoxDecoration(
-                color: AppColors.brandRed,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                text,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                  letterSpacing: 0.1,
-                ),
-              ),
-            ),
-            if (trailing != null) trailing!,
-          ],
+    padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
+    child: Row(
+      children: [
+        Container(
+          width: 3.5,
+          height: 16,
+          decoration: BoxDecoration(
+            color: AppColors.brandRed,
+            borderRadius: BorderRadius.circular(2),
+          ),
         ),
-      );
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+              letterSpacing: 0.1,
+            ),
+          ),
+        ),
+        if (trailing != null) trailing!,
+      ],
+    ),
+  );
 }
 
 /// Drop-down that always shows the value you pass in (so it stays correct after a sync).
@@ -405,8 +428,12 @@ Widget dropdown<T>({
   );
 }
 
-List<DropdownMenuItem<String>> stringItems(List<String> values, {bool pretty = true}) =>
-    values.map((v) => DropdownMenuItem(value: v, child: Text(pretty ? label(v) : v))).toList();
+List<DropdownMenuItem<String>> stringItems(
+  List<String> values, {
+  bool pretty = true,
+}) => values
+    .map((v) => DropdownMenuItem(value: v, child: Text(pretty ? label(v) : v)))
+    .toList();
 
 Future<DateTime?> pickDateTime(BuildContext c, {DateTime? initial}) async {
   final now = DateTime.now();
@@ -454,12 +481,18 @@ Future<bool> confirmDialog(BuildContext c, String title, String msg) async {
     context: c,
     builder: (dc) => AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+      title: Text(
+        title,
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+      ),
       content: Text(msg),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dc, false),
-          child: const Text('Cancel', style: TextStyle(color: AppColors.textSecondary)),
+          child: const Text(
+            'Cancel',
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
         ),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: AppColors.brandRed),
@@ -472,24 +505,31 @@ Future<bool> confirmDialog(BuildContext c, String title, String msg) async {
   return r ?? false;
 }
 
-void toast(BuildContext c, String m) =>
-    ScaffoldMessenger.of(c).showSnackBar(
-      SnackBar(
-        content: Text(m),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        backgroundColor: AppColors.darkSlate,
-      ),
-    );
+void toast(BuildContext c, String m) => ScaffoldMessenger.of(c).showSnackBar(
+  SnackBar(
+    content: Text(m),
+    behavior: SnackBarBehavior.floating,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    backgroundColor: AppColors.darkSlate,
+  ),
+);
 
-Future<String?> askText(BuildContext c, String title,
-    {String hint = '', bool required = true, String? initial}) {
+Future<String?> askText(
+  BuildContext c,
+  String title, {
+  String hint = '',
+  bool required = true,
+  String? initial,
+}) {
   final ctl = TextEditingController(text: initial);
   return showDialog<String>(
     context: c,
     builder: (dc) => AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+      title: Text(
+        title,
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+      ),
       content: TextField(
         controller: ctl,
         autofocus: true,
@@ -500,7 +540,10 @@ Future<String?> askText(BuildContext c, String title,
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dc),
-          child: const Text('Cancel', style: TextStyle(color: AppColors.textSecondary)),
+          child: const Text(
+            'Cancel',
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
         ),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: AppColors.brandRed),
