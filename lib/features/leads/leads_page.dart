@@ -354,7 +354,11 @@ class _LeadsPageState extends State<LeadsPage> {
                                                 const SizedBox(width: 6),
                                               ],
                                               Pill(
-                                                label(str(l['status'])),
+                                                (str(l['service_status']) ?? '').isNotEmpty
+                                                    ? (str(l['service_status'])!.length > 22
+                                                        ? '${str(l['service_status'])!.substring(0, 22)}...'
+                                                        : str(l['service_status'])!)
+                                                    : label(str(l['status'])),
                                                 color: statusColor(
                                                   str(l['status']),
                                                 ),

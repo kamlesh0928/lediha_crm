@@ -265,8 +265,41 @@ class LeadDetailPage extends StatelessWidget {
                   padding: const EdgeInsets.all(14),
                   child: Column(
                     children: [
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        shape: RoundedRectangleBorder(
+                          side: const BorderSide(color: Colors.black26),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        tileColor: null,
+                        title: const Text(
+                          'Service Status',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        subtitle: Text(
+                          (str(lead['service_status']) ?? '').isEmpty
+                              ? 'Tap to type a status'
+                              : str(lead['service_status'])!,
+                          style: const TextStyle(fontSize: 15),
+                        ),
+                        trailing: const Icon(Icons.edit, size: 18),
+                        onTap: () async {
+                          final t = await askText(
+                            context,
+                            'Service Status',
+                            hint: 'e.g. Panel ordered, waiting for customer',
+                            required: false,
+                            initial: str(lead['service_status']),
+                          );
+                          if (t == null) return;
+                          await _patch(lead, {
+                            'service_status': t.trim().isEmpty ? null : t.trim(),
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 10),
                       dropdown<String>(
-                        label: 'Service Status',
+                        label: 'Lead Stage (used in reports)',
                         value: str(lead['status']),
                         items: stringItems(leadStatuses),
                         onChanged: (v) async {
