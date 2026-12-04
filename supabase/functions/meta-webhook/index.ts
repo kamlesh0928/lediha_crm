@@ -10,7 +10,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const VERIFY = Deno.env.get("META_VERIFY_TOKEN") ?? "";
 const APP_SECRET = Deno.env.get("META_APP_SECRET") ?? "";
 const PAGE_TOKEN = Deno.env.get("META_PAGE_ACCESS_TOKEN") ?? "";
-const GRAPH = "https://graph.facebook.com/v21.0";
+// Meta retires old versions (v21.0 stops working on 21 Jan 2027). Raise this number when Meta retires v26.0.
+const GRAPH = "https://graph.facebook.com/v26.0";
 
 // Keys: prefer the new SUPABASE_SECRET_KEYS (JSON), fall back to the old SUPABASE_SERVICE_ROLE_KEY.
 function secretKey(): string {
@@ -74,12 +75,21 @@ async function fromLeadgen(v: any): Promise<LeadInput> {
 // ---- WhatsApp Cloud API: first message from a number creates a lead --------------------
 function fromWhatsApp(m: any, contacts: any[]): LeadInput {
   const name = contacts?.find((c: any) => c.wa_id === m.from)?.profile?.name ?? "WhatsApp customer";
+  const ref = m.referral;                    // present only when the chat started from a Click-to-WhatsApp ad
+  const body = m.text?.body ?? m.button?.text ?? m.interactive?.button_reply?.title ?? `[${m.type}]`;
+  const lines = [`First message: ${body}`];
+  if (ref) {
+    lines.push(`From Meta ad: ${ref.headline ?? ref.source_type ?? "ad"}`);
+    if (ref.source_id) lines.push(`Ad id: ${ref.source_id}`);
+    if (ref.source_url) lines.push(`Ad link: ${ref.source_url}`);
+  }
   return {
     external_id: `wa:${m.from}`,           // one lead per WhatsApp number
     customer_name: name,
     phone: `+${m.from}`,
     source: "whatsapp",
-    notes: `First message: ${m.text?.body ?? `[${m.type}]`}`,
+    campaign: ref ? (ref.headline ?? `ad:${ref.source_id ?? ""}`) : null,
+    notes: lines.join("\n"),
   };
 }
 
@@ -92,7 +102,9 @@ function fromDm(source: "instagram" | "messenger", msg: any): LeadInput | null {
     customer_name: source === "instagram" ? "Instagram user" : "Messenger user",
     phone: null,
     source,
-    notes: `First message: ${msg.message?.text ?? "[attachment]"}\nSender id: ${sender}`,
+    campaign: msg.referral?.ad_id ? `ad:${msg.referral.ad_id}` : null,   // Click-to-Messenger/Instagram ads
+    notes: `First message: ${msg.message?.text ?? "[attachment]"}\nSender id: ${sender}`
+      + (msg.referral?.ad_id ? `\nFrom Meta ad id: ${msg.referral.ad_id}` : ""),
   };
 }
 
