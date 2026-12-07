@@ -249,8 +249,8 @@ Rules the function follows:
 - Every event, good or failed, is listed in **More -> Social Media Leads**, with a **Retry** button.
 
 ### 10.1 Prerequisites (do these first; they cause most delays)
-- [ ] A **Facebook Page** and an **Instagram professional account linked to that Page**.
-- [ ] A **Meta Business portfolio** (business.facebook.com) that owns the Page, the Instagram account, the ad account and the WhatsApp account. The client must be an **Admin** of it. Give yourself access (Business settings -> People) so you can finish the setup.
+- [x] A **Facebook Page** and an **Instagram professional account linked to that Page**.
+- [x] A **Meta Business portfolio** (business.facebook.com) that owns the Page, the Instagram account, the ad account and the WhatsApp account. The client must be an **Admin** of it. Give yourself access (Business settings -> People) so you can finish the setup.
 - [ ] For WhatsApp, the number must be on the **WhatsApp Business Platform (Cloud API)**. The ordinary WhatsApp Business **app** alone does not send messages to a webhook. Two ways:
   - Register a new number on the Cloud API (the number cannot be in use on the normal WhatsApp app), **or**
   - Use Meta's **Coexistence** option so the client keeps using the Business app on the phone while the Cloud API receives the messages too.
@@ -258,23 +258,23 @@ Rules the function follows:
 
 ### 10.2 Deploy the function
 1. [x] Edge Functions -> Deploy a new function -> Via Editor -> name `meta-webhook` -> paste `supabase/functions/meta-webhook/index.ts` -> Deploy -> **Verify JWT OFF**.
-2. [ ] **Re-deploy it now.** This version calls Graph API v26.0 (the old v21.0 stops working in January 2027) and saves the ad name for WhatsApp leads.
-3. [ ] Your webhook address is `https://YOUR_REF.supabase.co/functions/v1/meta-webhook` (also shown in the app).
+2. [x] **Re-deploy it now.** This version calls Graph API v26.0 (the old v21.0 stops working in January 2027) and saves the ad name for WhatsApp leads.
+3. [x] Your webhook address is `https://YOUR_REF.supabase.co/functions/v1/meta-webhook` (also shown in the app).
 
 ### 10.3 Create the Meta app
-1. [ ] developers.facebook.com -> **Create app** -> use case **Other / Business** type -> connect it to the client's Business portfolio.
-2. [ ] App settings -> Basic: copy the **App secret** (this is `META_APP_SECRET`).
-3. [ ] Add products: **Webhooks**, **WhatsApp**, **Messenger** and **Instagram** (only the ones you use).
+1. [x] developers.facebook.com -> **Create app** -> use case **Other / Business** type -> connect it to the client's Business portfolio.
+2. [x] App settings -> Basic: copy the **App secret** (this is `META_APP_SECRET`).
+3. [x] Add products: **Webhooks**, **WhatsApp**, **Messenger** and **Instagram** (only the ones you use).
 
 ### 10.4 Get the Page access token (`META_PAGE_ACCESS_TOKEN`)
 It needs these permissions: `leads_retrieval`, `pages_show_list`, `pages_manage_metadata`, `pages_read_engagement`, `pages_messaging`, `instagram_manage_messages`, `pages_manage_ads`.
 - Simplest and safest for a single business: Business settings -> Users -> **System users** -> Add (Admin) -> assign the **Page** (full control) and the **app** -> **Generate token** with the permissions above. A system-user token does not expire.
-- [ ] Put it in Supabase -> Edge Functions -> **Secrets** as `META_PAGE_ACCESS_TOKEN`.
+- [x] Put it in Supabase -> Edge Functions -> **Secrets** as `META_PAGE_ACCESS_TOKEN`.
 
 ### 10.5 Secrets in Supabase
-- [ ] `META_VERIFY_TOKEN` = any long random text you invent.
-- [ ] `META_APP_SECRET` = from 10.3.
-- [ ] `META_PAGE_ACCESS_TOKEN` = from 10.4.
+- [x] `META_VERIFY_TOKEN` = any long random text you invent.
+- [x] `META_APP_SECRET` = from 10.3.
+- [x] `META_PAGE_ACCESS_TOKEN` = from 10.4.
 - After saving secrets, re-deploy or restart the function so it reads them.
 
 ### 10.6 Connect the webhooks (Meta App Dashboard -> Webhooks)
