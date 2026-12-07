@@ -7,6 +7,7 @@ import '../../core/widgets.dart';
 import '../../data/app_auth.dart';
 import '../../data/queries.dart';
 import '../../data/store.dart';
+import '../finance/lead_money.dart';
 
 /// Admin: create or edit a TV repair lead.
 class LeadFormPage extends StatefulWidget {
@@ -27,6 +28,8 @@ class _LeadFormPageState extends State<LeadFormPage> {
   final _model = TextEditingController();
   final _issue = TextEditingController();
   final _notes = TextEditingController();
+  final _paid = TextEditingController();
+  final _spent = TextEditingController();
   String _source = 'manual', _status = 'new', _priority = 'medium';
   String? _assignedTo;
   DateTime? _nextFollowup;
@@ -116,6 +119,13 @@ class _LeadFormPageState extends State<LeadFormPage> {
       row['closed_at'] = nowIso();
     }
     await Store.put('leads', row);
+    if (_existing == null) {
+      await saveLeadMoneyAtCreate(
+        row['id'].toString(),
+        paid: double.tryParse(_paid.text.trim()),
+        spent: double.tryParse(_spent.text.trim()),
+      );
+    }
     if (mounted) Navigator.pop(context);
   }
 
@@ -445,6 +455,45 @@ class _LeadFormPageState extends State<LeadFormPage> {
                     ),
                   ),
 
+                  if (_existing == null) ...[
+                    const SizedBox(height: 12),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Payment & Expense (optional)',
+                              style: TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                            const SizedBox(height: 10),
+                            TextFormField(
+                              controller: _paid,
+                              keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true,
+                              ),
+                              decoration: const InputDecoration(
+                                labelText: 'Customer paid so far (\u20B9)',
+                                prefixIcon: Icon(Icons.currency_rupee, size: 20),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            TextFormField(
+                              controller: _spent,
+                              keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true,
+                              ),
+                              decoration: const InputDecoration(
+                                labelText: 'Our expense so far (\u20B9)',
+                                prefixIcon: Icon(Icons.currency_rupee, size: 20),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 24),
                   FilledButton(
                     style: FilledButton.styleFrom(

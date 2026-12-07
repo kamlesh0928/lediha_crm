@@ -7,6 +7,7 @@ import '../../data/app_auth.dart';
 import '../../data/queries.dart';
 import '../../data/store.dart';
 import '../activity/activity_section.dart';
+import '../finance/lead_money.dart';
 import '../followups/followups_page.dart';
 import '../../data/delete_actions.dart';
 import 'lead_form_page.dart';
@@ -352,6 +353,9 @@ class LeadDetailPage extends StatelessWidget {
                   ),
                 ),
               ),
+
+              const SectionTitle('Payment & Expense'),
+              LeadMoneySection(leadId: leadId),
 
               const SectionTitle('Repair & Quotation Notes'),
               if ((str(lead['notes']) ?? '').isNotEmpty)
