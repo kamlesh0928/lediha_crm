@@ -7,9 +7,9 @@
 //   supabase secrets set META_VERIFY_TOKEN=... META_APP_SECRET=... META_PAGE_ACCESS_TOKEN=...
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const VERIFY = Deno.env.get("META_VERIFY_TOKEN") ?? "";
-const APP_SECRET = Deno.env.get("META_APP_SECRET") ?? "";
-const PAGE_TOKEN = Deno.env.get("META_PAGE_ACCESS_TOKEN") ?? "";
+const VERIFY = (Deno.env.get("META_VERIFY_TOKEN") ?? "").trim();
+const APP_SECRET = (Deno.env.get("META_APP_SECRET") ?? "").trim();
+const PAGE_TOKEN = (Deno.env.get("META_PAGE_ACCESS_TOKEN") ?? "").trim();
 // Meta retires old versions (v21.0 stops working on 21 Jan 2027). Raise this number when Meta retires v26.0.
 const GRAPH = "https://graph.facebook.com/v26.0";
 
@@ -46,10 +46,28 @@ async function validSignature(raw: string, header: string | null) {
 }
 
 // ---- Facebook / Instagram Instant Form -------------------------------------------------
-async function fromLeadgen(v: any): Promise<LeadInput> {
-  const r = await fetch(`${GRAPH}/${v.leadgen_id}`, { headers: { Authorization: `Bearer ${PAGE_TOKEN}` } });
+// Meta returns only the basic fields unless we ask for more.
+const BASIC_FIELDS = "id,created_time,field_data";
+const AD_FIELDS = `${BASIC_FIELDS},platform,ad_id,form_id,campaign_id,campaign_name`;
+
+async function getLead(id: string): Promise<any> {
+  const get = (fields: string) =>
+    fetch(`${GRAPH}/${id}?fields=${fields}`, {
+      headers: { Authorization: `Bearer ${PAGE_TOKEN}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+  let r = await get(AD_FIELDS);
+  if (!r.ok) {
+    // Ad details need extra permission (ads_management). Never lose the lead because of that.
+    console.warn(`Ad fields refused (${r.status}): ${await r.text()}`);
+    r = await get(BASIC_FIELDS);
+  }
   if (!r.ok) throw new Error(`Graph API ${r.status}: ${await r.text()}`);
-  const d = await r.json();
+  return await r.json();
+}
+
+async function fromLeadgen(v: any): Promise<LeadInput> {
+  const d = await getLead(String(v.leadgen_id));
   const f: Record<string, string> = {};
   for (const x of d.field_data ?? []) f[String(x.name).toLowerCase()] = (x.values ?? [])[0] ?? "";
   const name = f["full_name"] || [f["first_name"], f["last_name"]].filter(Boolean).join(" ") || "Facebook lead";
@@ -121,7 +139,7 @@ async function processEvent(eventId: string, build: () => Promise<LeadInput | nu
       .select("id").maybeSingle();
     if (error) throw error;
     await db.from("meta_events")
-      .update({ status: data ? "processed" : "duplicate", lead_id: data?.id ?? null, error: null })
+      .update({ status: data ? "processed" : "duplicate", error: null, ...(data ? { lead_id: data.id } : {}) })
       .eq("external_event_id", eventId);
     return true;
   } catch (e) {
@@ -138,7 +156,8 @@ async function handle(eventId: string, source: string, payload: unknown, build: 
   if (ins.error) {
     if (ins.error.code !== "23505") { console.error(ins.error); return false; }
     const { data: ex } = await db.from("meta_events").select("status,attempts").eq("external_event_id", eventId).single();
-    if (ex?.status !== "failed") return true;               // already handled
+    // "received" means an earlier run stopped half way, so process it again (the lead cannot be duplicated).
+    if (ex?.status !== "failed" && ex?.status !== "received") return true;   // already handled
     await db.from("meta_events").update({ attempts: (ex.attempts ?? 0) + 1 }).eq("external_event_id", eventId);
   }
   return await processEvent(eventId, build);
@@ -168,7 +187,7 @@ async function adminCall(req: Request, raw: string): Promise<Response> {
     if (!ev) return json({ error: "Event not found." }, 404);
     let build: (() => Promise<LeadInput | null>) | null = null;
     if (ev.source === "facebook") build = () => fromLeadgen(ev.payload);
-    else if (ev.source === "whatsapp") build = async () => fromWhatsApp(ev.payload, []);
+    else if (ev.source === "whatsapp") build = async () => fromWhatsApp(ev.payload, ev.payload.contacts ?? []);
     else if (ev.source === "instagram" || ev.source === "messenger") build = async () => fromDm(ev.source, ev.payload);
     if (!build) return json({ error: "This event cannot be retried." }, 400);
     await db.from("meta_events").update({ attempts: (ev.attempts ?? 0) + 1 }).eq("id", ev.id);
@@ -185,7 +204,7 @@ async function processBody(body: any): Promise<boolean> {
       for (const ch of entry.changes ?? []) {
         const v = ch.value ?? {};
         for (const m of v.messages ?? []) {
-          ok = (await handle(`evt:wa:${m.id}`, "whatsapp", m, async () => fromWhatsApp(m, v.contacts))) && ok;
+          ok = (await handle(`evt:wa:${m.id}`, "whatsapp", { ...m, contacts: v.contacts }, async () => fromWhatsApp(m, v.contacts))) && ok;
         }
       }
     } else if (body.object === "instagram") {
@@ -211,7 +230,7 @@ async function processBody(body: any): Promise<boolean> {
 Deno.serve(async (req) => {
   const url = new URL(req.url);
   if (req.method === "GET") {   // Meta's one-time "verify this URL" check
-    if (url.searchParams.get("hub.mode") === "subscribe" && url.searchParams.get("hub.verify_token") === VERIFY) {
+    if (VERIFY && url.searchParams.get("hub.mode") === "subscribe" && url.searchParams.get("hub.verify_token") === VERIFY) {
       return new Response(url.searchParams.get("hub.challenge") ?? "", { status: 200 });
     }
     return new Response("Forbidden", { status: 403 });
